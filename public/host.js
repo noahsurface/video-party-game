@@ -93,12 +93,14 @@ function renderLobby() {
   lobbySig = sig;
   const url = S.joinUrls[0]?.url;
   const players = S.players;
-  const picking = players.filter((p) => p.count === 0).length;
+  const picking = players.filter((p) => !p.bot && p.count === 0).length;
   const canStart = players.length >= 2 && S.totalVideos >= 1;
   let why;
   if (players.length < 2) why = 'Waiting for 2+ players';
   else if (!S.totalVideos) why = 'Waiting for videos';
   else why = `${S.totalVideos} video${S.totalVideos === 1 ? '' : 's'} loaded${picking ? `<br>${picking} still picking` : ''}${players.length < 3 ? '<br>(better with 3+)' : ''}`;
+  const bots = players.filter((p) => p.bot).length;
+  if (bots) why += `<br><span class="botnote">Bots borrow spares</span>`;
 
   $('#lobby').innerHTML = `
     <div class="osd-corner tl osd">&#9654; PLAY</div>
@@ -136,6 +138,7 @@ function renderLobby() {
         <div class="osd-head osd"><span>Settings</span><span></span></div>
         ${SETTINGS.map((s) => `
           <div class="mrow"><span>${s.label}</span><span class="opts">${s.opts.map(([v, l]) => `<button data-setting="${s.key}" data-value="${v}" class="${S.settings[s.key] === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>`).join('')}
+        <div class="mrow" title="Robot players that guess and laugh on their own, for trying the game with one phone"><span>Test players</span><span class="opts">${[0, 1, 2, 3].map((n) => `<button data-bots="${n}" class="${bots === n ? 'on' : ''}">${n === 0 ? 'Off' : n}</button>`).join('')}</span></div>
       </div>
       <div class="start-row">
         <button class="btn go" data-act="start" ${canStart ? '' : 'disabled'}>&#9654; Start the show<kbd>Enter</kbd></button>
@@ -151,7 +154,7 @@ const seenRows = new Set(); // only newly joined players get the "tuning in" ani
 function playerRow(p, i) {
   const fresh = !seenRows.has(p.id);
   seenRows.add(p.id);
-  const tapes = Array.from({ length: S.settings.maxVideos }, (_, k) => (k < p.count ? '<b>▮</b>' : '▯')).join('');
+  const tapes = p.bot ? '<span class="bot-tag">TEST</span>' : Array.from({ length: S.settings.maxVideos }, (_, k) => (k < p.count ? '<b>▮</b>' : '▯')).join('');
   return `<div class="prow ${p.connected ? '' : 'off'} ${fresh ? 'new' : ''}">
     <span class="ch">${channel(i)}</span>${avatar(p)}
     <span class="name">${esc(p.name)}</span>
@@ -652,6 +655,8 @@ document.addEventListener('click', (e) => {
     const v = s.dataset.value;
     return socket.emit('host:settings', { [s.dataset.setting]: /^\d+$/.test(v) ? Number(v) : v });
   }
+  const bt = e.target.closest('[data-bots]');
+  if (bt) return socket.emit('host:bots', Number(bt.dataset.bots));
   const k = e.target.closest('[data-kick]');
   if (k && confirm('Remove this player from the game?')) socket.emit('host:kick', k.dataset.kick);
 });

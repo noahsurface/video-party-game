@@ -190,6 +190,8 @@ body.host main { position: relative; min-height: 100vh; }
 .menu { font-family: var(--f-osd); text-transform: uppercase; }
 .mrow { display: grid; grid-template-columns: 11.5em 1fr; align-items: center; font-size: 1.75em; padding: 0.1em 0; }
 .mrow .opts { display: flex; flex-wrap: wrap; gap: 0.15em 0.35em; }
+.bot-tag { font-family: var(--f-osd); font-size: 0.9em; color: var(--ink); background: var(--osd-dim); padding: 0 0.3em; }
+.botnote { color: var(--osd-dim); }
 .mrow button { border: 0; background: none; padding: 0 0.3em; font-family: var(--f-osd); font-size: 1em; text-transform: uppercase; color: var(--osd-dim); }
 .mrow button:hover { color: var(--osd); }
 .mrow button.on { background: var(--osd); color: var(--vcr); }

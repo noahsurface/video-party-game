@@ -85,7 +85,8 @@ function emptyScore() {
   return { score: 0, guessPts: 0, laughPts: 0, correct: 0, laughsReceived: 0, laughsGiven: 0, fooled: 0 };
 }
 
-const connected = (p) => p.sockets.size > 0;
+// Test players (bots) have no phone but always count as connected.
+const connected = (p) => p.bot || p.sockets.size > 0;
 const playersArr = () => [...game.players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
 const submitters = () => playersArr().filter((p) => p.videos.length > 0);
 
@@ -135,8 +136,94 @@ function shuffle(a) {
 let roundTimer = null;
 function clearRoundTimer() { if (roundTimer) { clearTimeout(roundTimer); roundTimer = null; } }
 
+// ---------------------------------------------------------------------------
+// Test players: let one person try the whole game with a single phone.
+// ---------------------------------------------------------------------------
+function setBots(count) {
+  const bots = playersArr().filter((p) => p.bot);
+  for (const b of bots.slice(count)) game.players.delete(b.id);
+  for (let k = bots.length; k < count && game.players.size < MAX_PLAYERS; k++) {
+    const t = taken();
+    const freeSyms = SYMBOL_IDS.filter((x) => !t.symbols.includes(x));
+    const freeCols = COLOR_VALUES.filter((x) => !t.colors.includes(x));
+    let n = 1;
+    while ([...game.players.values()].some((p) => p.name.toLowerCase() === `test ${n}`)) n++;
+    const b = makePlayer(`Test ${n}`, freeSyms[Math.floor(Math.random() * freeSyms.length)], freeCols[Math.floor(Math.random() * freeCols.length)]);
+    b.bot = true;
+    game.players.set(b.id, b);
+  }
+}
+
+// Test players have no links of their own, so at the start they borrow real players' spare videos
+// (everyone keeps at least one), taking turns so the videos are spread out.
+function lendVideosToBots() {
+  const bots = playersArr().filter((p) => p.bot);
+  if (!bots.length) return;
+  for (const b of bots) b.videos = [];
+  let gave = true;
+  while (gave) {
+    gave = false;
+    for (const b of bots) {
+      const donor = playersArr().filter((p) => !p.bot && p.videos.length > 1).sort((x, y) => y.videos.length - x.videos.length)[0];
+      if (!donor) break;
+      if (b.videos.length >= donor.videos.length) continue;
+      b.videos.push(donor.videos.splice(Math.floor(Math.random() * donor.videos.length), 1)[0]);
+      gave = true;
+    }
+  }
+}
+
+// Bots guess at random and react at random a few seconds into each video.
+function scheduleBots() {
+  const r = game.round;
+  const e = currentEntry();
+  if (!r || !e) return;
+  for (const b of playersArr().filter((p) => p.bot && p.id !== e.owner.id)) {
+    setTimeout(() => {
+      if (game.round !== r || r.stage === 'reveal' || !game.players.has(b.id)) return;
+      const options = submitters().filter((p) => p.id !== b.id);
+      if (options.length) applyGuess(b, options[Math.floor(Math.random() * options.length)].id);
+      const max = modeOf().maxReaction;
+      applyReaction(b, max === 1 ? (Math.random() < 0.4 ? 1 : 0) : Math.floor(Math.random() * (max + 1)));
+    }, 2000 + Math.random() * 5000);
+  }
+}
+
+function applyGuess(p, targetId) {
+  if (game.phase !== 'playing' || !game.round || game.round.stage === 'reveal') return;
+  const e = currentEntry();
+  if (!e || e.owner.id === p.id) return;
+  const target = game.players.get(targetId);
+  if (!target || target.id === p.id || !target.videos.length) return;
+  game.round.guesses.set(p.id, targetId);
+  if (game.round.stage === 'guessing' && allGuessed()) {
+    clearRoundTimer();
+    game.round.deadline = Date.now() + 1200;
+    roundTimer = setTimeout(reveal, 1200);
+  }
+  sync();
+}
+
+// standard: rate 0–3 😂 (can change until the reveal). ylyl: 1 = it made me laugh, 0 = take it back.
+function applyReaction(p, n) {
+  if (game.phase !== 'playing' || !game.round || game.round.stage === 'reveal') return;
+  const e = currentEntry();
+  if (!e || e.owner.id === p.id) return;
+  const r = game.round;
+  const level = Math.min(modeOf().maxReaction, Math.max(0, Math.round(Number(n) || 0)));
+  r.reactions.set(p.id, level);
+  // Float new laughs up the TV, but only beyond what this player already showed (no spamming by toggling).
+  const before = r.shown.get(p.id) || 0;
+  if (level > before) {
+    r.shown.set(p.id, level);
+    io.to('hosts').emit('laugh', { count: level - before, mode: game.settings.mode, player: publicPlayer(p) });
+  }
+  sync();
+}
+
 function startGame() {
   for (const p of game.players.values()) Object.assign(p, emptyScore());
+  lendVideosToBots();
   game.playlist = buildPlaylist();
   game.phase = 'playing';
   game.current = -1;
@@ -159,6 +246,7 @@ function nextVideo() {
     decoyAt: 0,                // when the sender's badge pretends to have voted
     results: null,
   };
+  scheduleBots();
   sync();
 }
 
@@ -262,7 +350,7 @@ function backToLobby({ keepPlayers }) {
 // Views sent to screens
 // ---------------------------------------------------------------------------
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, symbol: p.symbol, color: p.color, connected: connected(p) };
+  return { id: p.id, name: p.name, symbol: p.symbol, color: p.color, connected: connected(p), bot: !!p.bot };
 }
 
 function leaderboard() {
@@ -558,6 +646,11 @@ io.on('connection', (socket) => {
     }
     sync();
   }));
+  socket.on('host:bots', hostOnly((n) => {
+    if (game.phase !== 'lobby') return;
+    setBots(Math.min(3, Math.max(0, Math.round(Number(n) || 0))));
+    sync();
+  }));
   socket.on('host:preferIp', hostOnly((ip) => { preferredIp = String(ip || ''); sync(); }));
   socket.on('host:kick', hostOnly((id) => {
     const p = game.players.get(id);
@@ -638,37 +731,8 @@ io.on('connection', (socket) => {
     sync();
   });
 
-  socket.on('guess', (targetId) => {
-    if (!me || game.phase !== 'playing' || !game.round || game.round.stage === 'reveal') return;
-    const e = currentEntry();
-    if (!e || e.owner.id === me.id) return;
-    const target = game.players.get(targetId);
-    if (!target || target.id === me.id || !target.videos.length) return;
-    game.round.guesses.set(me.id, targetId);
-    if (game.round.stage === 'guessing' && allGuessed()) {
-      clearRoundTimer();
-      game.round.deadline = Date.now() + 1200;
-      roundTimer = setTimeout(reveal, 1200);
-    }
-    sync();
-  });
-
-  // standard: rate 0–3 😂 (can change until the reveal). ylyl: 1 = it made me laugh, 0 = take it back.
-  socket.on('react', (n) => {
-    if (!me || game.phase !== 'playing' || !game.round || game.round.stage === 'reveal') return;
-    const e = currentEntry();
-    if (!e || e.owner.id === me.id) return;
-    const r = game.round;
-    const level = Math.min(modeOf().maxReaction, Math.max(0, Math.round(Number(n) || 0)));
-    r.reactions.set(me.id, level);
-    // Float new laughs up the TV, but only beyond what this player already showed (no spamming by toggling).
-    const before = r.shown.get(me.id) || 0;
-    if (level > before) {
-      r.shown.set(me.id, level);
-      io.to('hosts').emit('laugh', { count: level - before, mode: game.settings.mode, player: publicPlayer(me) });
-    }
-    sync();
-  });
+  socket.on('guess', (targetId) => { if (me) applyGuess(me, targetId); });
+  socket.on('react', (n) => { if (me) applyReaction(me, n); });
 
   socket.on('leave', () => {
     if (!me) return;

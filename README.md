@@ -132,8 +132,13 @@ The person who sent the video sees "This one's yours!" on their phone instead of
 
 ---
 
+## Testing with one phone
+In **Settings** on the TV, set **Test players** to 1, 2 or 3. Robot players named "Test 1", "Test 2"… join with their own badges. During each video they guess and laugh at random by themselves, so you can try every screen with just your phone.
+
+Test players don't have links of their own. When the show starts, they **borrow your spare videos**, and you always keep at least one. Add 3 links and pick 2 test players: you'll guess on two videos, and the third shows "This one's yours". Set Test players back to **Off** before the real party (or click **New game**, which removes them).
+
 ## Dress rehearsal (recommended)
-A day before the party, start the game, join with two phones, and add one YouTube, one TikTok and one Instagram link to make sure everything plays on your TV.
+A day before the party, start the game, join with your phone (plus test players, or a second phone), and add one YouTube, one TikTok and one Instagram link to make sure everything plays on your TV.
 
 ## For the curious
 - `server.js`: game logic and real-time connection to phones (Node.js, Express, Socket.IO)
