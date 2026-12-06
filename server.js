@@ -25,22 +25,37 @@ const ONLINE = !!PUBLIC_URL;
 const MAX_PLAYERS = 20; // one per colour
 
 const DEFAULT_SETTINGS = {
+  mode: 'standard',    // standard | ylyl
   maxVideos: 2,        // 1–3 links per player (players may submit fewer)
-  guessPoints: 100,    // points for guessing the right person
-  laughPoints: 50,     // points the submitter gets per 😂
   guessSeconds: 15,    // time to lock in guesses after a video ends
-  maxWatchSeconds: 0,  // 0 = play whole video
 };
+
+// Each mode has its own scoring.
+//   standard: everyone rates each video 0–3 😂; the sender gets `laugh` points per 😂.
+//   ylyl (You Laugh You Lose): press "Made me laugh" if it got you; the sender gets `laugh` points per person.
+const MODES = {
+  standard: { guess: 100, laugh: 50, maxReaction: 3 },
+  ylyl: { guess: 100, laugh: 50, maxReaction: 1 },
+};
+const modeOf = () => MODES[game.settings.mode] || MODES.standard;
 
 // ---------------------------------------------------------------------------
 // Game state
 // ---------------------------------------------------------------------------
 let game = freshGame();
 
+function cleanSettings(s = {}) {
+  const out = { ...DEFAULT_SETTINGS };
+  if (MODES[s.mode]) out.mode = s.mode;
+  if ([1, 2, 3].includes(s.maxVideos)) out.maxVideos = s.maxVideos;
+  if (Number.isFinite(s.guessSeconds)) out.guessSeconds = Math.min(120, Math.max(5, s.guessSeconds));
+  return out;
+}
+
 function freshGame(settings) {
   return {
     phase: 'lobby',            // lobby | playing | final
-    settings: { ...DEFAULT_SETTINGS, ...(settings || {}) },
+    settings: cleanSettings(settings),
     players: new Map(),        // id -> player
     playlist: [],              // [{ playerId, videoId }]
     current: -1,
@@ -67,7 +82,7 @@ function taken(exceptId) {
 function firstFree(list, used) { return list.find((x) => !used.includes(x)) || list[0]; }
 
 function emptyScore() {
-  return { score: 0, guessPts: 0, laughPts: 0, correct: 0, laughsReceived: 0, fooled: 0 };
+  return { score: 0, guessPts: 0, laughPts: 0, correct: 0, laughsReceived: 0, laughsGiven: 0, fooled: 0 };
 }
 
 const connected = (p) => p.sockets.size > 0;
@@ -138,8 +153,10 @@ function nextVideo() {
     key: newId(),              // changes every round so the TV knows to load a new video
     stage: 'watching',         // watching | guessing | reveal
     guesses: new Map(),        // guesserId -> targetId
-    laughs: new Set(),         // playerIds who laughed
+    reactions: new Map(),      // playerId -> 😂 rating (standard: 0–3) or 1 if it made them laugh (ylyl)
+    shown: new Map(),          // playerId -> highest reaction already shown on the TV
     deadline: 0,
+    decoyAt: 0,                // when the sender's badge pretends to have voted
     results: null,
   };
   sync();
@@ -155,10 +172,27 @@ function allGuessed() {
   return el.length > 0 && el.every((p) => game.round.guesses.has(p.id));
 }
 
+// Everyone who appears in the "who voted" strip on the TV. The sender is in it too (if connected),
+// so that their missing vote doesn't give them away; they "vote" 2–4 s into the countdown.
+function voterIds() {
+  return playersArr().filter(connected).map((p) => p.id);
+}
+function votedIds() {
+  const r = game.round;
+  const e = currentEntry();
+  const ids = eligibleGuessers().filter((p) => r.guesses.has(p.id)).map((p) => p.id);
+  if (e && connected(e.owner) && r.stage === 'guessing' && (Date.now() >= r.decoyAt || allGuessed())) ids.push(e.owner.id);
+  return ids;
+}
+
 function startGuessing() {
   if (!game.round || game.round.stage !== 'watching') return;
   game.round.stage = 'guessing';
   clearRoundTimer();
+  const decoyMs = 2000 + Math.random() * 2000;
+  game.round.decoyAt = Date.now() + decoyMs;
+  const key = game.round.key;
+  setTimeout(() => { if (game.round && game.round.key === key) sync(); }, decoyMs + 20);
   if (allGuessed()) {
     game.round.deadline = Date.now() + 1500;
     roundTimer = setTimeout(reveal, 1500);
@@ -175,7 +209,7 @@ function reveal() {
   const r = game.round;
   const e = currentEntry();
   if (!r || r.stage === 'reveal' || !e) return;
-  const { guessPoints, laughPoints } = game.settings;
+  const { guess: guessPoints, laugh: laughPoints } = modeOf();
   const correct = [];
   const wrong = [];
   for (const [guesserId, targetId] of r.guesses) {
@@ -189,10 +223,13 @@ function reveal() {
       e.owner.fooled++;
     }
   }
-  const laughs = [...r.laughs].filter((id) => game.players.has(id)).length;
+  // standard: total 😂 across all ratings; ylyl: number of people it made laugh.
+  const laughers = [...r.reactions].filter(([id, n]) => n > 0 && game.players.has(id) && id !== e.owner.id);
+  const laughs = laughers.reduce((sum, [, n]) => sum + n, 0);
+  for (const [id] of laughers) game.players.get(id).laughsGiven++;
   const laughTotal = laughs * laughPoints;
   e.owner.score += laughTotal; e.owner.laughPts += laughTotal; e.owner.laughsReceived += laughs;
-  r.results = { submitterId: e.owner.id, correct, wrong, laughs, laughTotal, guessPoints };
+  r.results = { submitterId: e.owner.id, correct, wrong, laughs, laughers: laughers.map(([id]) => id), laughTotal, guessPoints };
   r.stage = 'reveal';
   sync();
 }
@@ -230,7 +267,7 @@ function publicPlayer(p) {
 
 function leaderboard() {
   return playersArr()
-    .map((p) => ({ ...publicPlayer(p), score: p.score, guessPts: p.guessPts, laughPts: p.laughPts, correct: p.correct, laughsReceived: p.laughsReceived, fooled: p.fooled, videos: p.videos.length }))
+    .map((p) => ({ ...publicPlayer(p), score: p.score, guessPts: p.guessPts, laughPts: p.laughPts, correct: p.correct, laughsReceived: p.laughsReceived, laughsGiven: p.laughsGiven || 0, fooled: p.fooled, videos: p.videos.length }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -240,11 +277,18 @@ function awards() {
     const top = Math.max(0, ...lb.map((p) => p[key]));
     return top > 0 ? lb.filter((p) => p[key] === top).map((p) => p.name) : [];
   };
-  return [
+  const list = [
     { icon: '😂', title: 'Funniest', who: best('laughsReceived'), detail: 'most laughs' },
     { icon: '🕵️', title: 'Best Detective', who: best('correct'), detail: 'most correct guesses' },
     { icon: '🥸', title: 'Master of Disguise', who: best('fooled'), detail: 'fooled the most people' },
-  ].filter((a) => a.who.length);
+  ];
+  // You Laugh You Lose: whoever laughed the least (only if someone laughed, and it's not half the room).
+  if (game.settings.mode === 'ylyl' && lb.some((p) => p.laughsGiven > 0)) {
+    const low = Math.min(...lb.map((p) => p.laughsGiven));
+    const who = lb.filter((p) => p.laughsGiven === low).map((p) => p.name);
+    if (who.length <= 2) list.push({ icon: '🗿', title: 'Stone Face', who, detail: 'laughed the least' });
+  }
+  return list.filter((a) => a.who.length);
 }
 
 function remaining(deadline) { return Math.max(0, deadline - Date.now()); }
@@ -253,6 +297,7 @@ function hostView() {
   const view = {
     phase: game.phase,
     settings: game.settings,
+    scoring: modeOf(),
     joinUrls: joinUrls(),
     online: ONLINE,
     players: playersArr().map((p) => ({ ...publicPlayer(p), count: p.videos.length, score: p.score })),
@@ -261,15 +306,14 @@ function hostView() {
   if (game.phase === 'playing' && game.round) {
     const e = currentEntry();
     const r = game.round;
-    const el = eligibleGuessers();
     view.round = {
       key: r.key,
       index: game.current + 1,
       total: game.playlist.length,
       stage: r.stage,
       video: e && { platform: e.video.platform, vid: e.video.vid, start: e.video.start, vertical: e.video.vertical, title: e.video.title, url: e.video.url },
-      guessedIds: el.filter((p) => r.guesses.has(p.id)).map((p) => p.id),
-      eligibleIds: el.map((p) => p.id),
+      voterIds: voterIds(),
+      guessedIds: votedIds(),
       remainingMs: r.stage === 'guessing' ? remaining(r.deadline) : 0,
       results: r.results,
       isLast: game.current >= game.playlist.length - 1,
@@ -283,6 +327,8 @@ function hostView() {
 function playerView(p) {
   const view = {
     phase: game.phase,
+    mode: game.settings.mode,
+    scoring: modeOf(),
     me: { ...publicPlayer(p), score: p.score },
     maxVideos: game.settings.maxVideos,
     myVideos: p.videos.map((v) => ({ id: v.id, platform: v.platform, title: v.title, author: v.author, thumb: v.thumb, url: v.url })),
@@ -299,9 +345,9 @@ function playerView(p) {
       isMine,
       options: isMine ? [] : submitters().filter((s) => s.id !== p.id).map(publicPlayer),
       myGuess: r.guesses.get(p.id) || null,
-      laughed: r.laughs.has(p.id),
+      myReaction: r.reactions.get(p.id) || 0,
       remainingMs: r.stage === 'guessing' ? remaining(r.deadline) : 0,
-      guessPoints: game.settings.guessPoints,
+      guessPoints: modeOf().guess,
     };
     if (r.stage === 'reveal' && r.results) {
       const res = r.results;
@@ -501,10 +547,8 @@ io.on('connection', (socket) => {
     const s = game.settings;
     const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v))));
     if (patch.maxVideos != null) s.maxVideos = int(patch.maxVideos, 1, 3);
-    if (patch.guessPoints != null) s.guessPoints = int(patch.guessPoints, 0, 1000);
-    if (patch.laughPoints != null) s.laughPoints = int(patch.laughPoints, 0, 1000);
+    if (MODES[patch.mode]) s.mode = patch.mode;
     if (patch.guessSeconds != null) s.guessSeconds = int(patch.guessSeconds, 5, 120);
-    if (patch.maxWatchSeconds != null) s.maxWatchSeconds = int(patch.maxWatchSeconds, 0, 600);
     // If the limit went down, drop each player's newest extra links.
     for (const p of game.players.values()) {
       if (p.videos.length > s.maxVideos) {
@@ -522,7 +566,7 @@ io.on('connection', (socket) => {
     game.players.delete(id);
     if (game.phase === 'playing' && game.round) {
       game.round.guesses.delete(id);
-      game.round.laughs.delete(id);
+      game.round.reactions.delete(id);
       if (!currentEntry()) return nextVideo();
     }
     sync();
@@ -609,12 +653,20 @@ io.on('connection', (socket) => {
     sync();
   });
 
-  socket.on('laugh', () => {
+  // standard: rate 0–3 😂 (can change until the reveal). ylyl: 1 = it made me laugh, 0 = take it back.
+  socket.on('react', (n) => {
     if (!me || game.phase !== 'playing' || !game.round || game.round.stage === 'reveal') return;
     const e = currentEntry();
-    if (!e || e.owner.id === me.id || game.round.laughs.has(me.id)) return;
-    game.round.laughs.add(me.id);
-    io.to('hosts').emit('laugh', { color: me.color });
+    if (!e || e.owner.id === me.id) return;
+    const r = game.round;
+    const level = Math.min(modeOf().maxReaction, Math.max(0, Math.round(Number(n) || 0)));
+    r.reactions.set(me.id, level);
+    // Float new laughs up the TV, but only beyond what this player already showed (no spamming by toggling).
+    const before = r.shown.get(me.id) || 0;
+    if (level > before) {
+      r.shown.set(me.id, level);
+      io.to('hosts').emit('laugh', { count: level - before, mode: game.settings.mode, player: publicPlayer(me) });
+    }
     sync();
   });
 

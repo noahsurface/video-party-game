@@ -5,6 +5,7 @@ const countdown = makeCountdown();
 let S = null;
 let sig = '';
 let pendingGuess = null;
+let pendingReaction = null; // reaction tapped but not yet confirmed by the server
 let flash = '';             // one-off message shown on the join screen
 let taken = { symbols: [], colors: [] }; // symbols/colours other players already have
 let pick = { symbol: null, color: null }; // what this phone has selected on the join/edit screen
@@ -61,6 +62,7 @@ function render(force) {
   sig = nextSig;
   if (S.round?.myGuess) pendingGuess = null;
   if (!S.round) pendingGuess = null;
+  if (!S.round || S.round.myReaction === pendingReaction || S.round.stage === 'reveal') pendingReaction = null;
 
   // Keep whatever the player was typing.
   const input = $('#linkInput') || $('#nameInput');
@@ -150,7 +152,7 @@ function profileScreen() {
         <div class="sym-grid">${syms}</div>
         <div class="pick-head osd"><span>Color</span><span>${esc(colorName)}</span></div>
         <div class="col-grid">${cols}</div>
-        <button class="btn go" type="submit" id="joinBtn">${editing ? 'Save' : '&#9654; Join'}</button>
+        <button class="btn go" type="submit" id="joinBtn">${editing ? 'Save' : 'Join'}</button>
         <div class="err" id="joinErr">${esc(flash)}</div>
       </form>
     </div>`;
@@ -175,8 +177,37 @@ function lobbyScreen() {
         </form>`}
       <div class="vlist">${vids.map(videoItem).join('')}</div>
     </div>
+    ${modeCard()}
     <p class="secret script">keep your picks secret!</p>
     <p class="status">${vids.length ? 'Waiting for the host to start the show' : 'Add at least one video before the show starts'}<span class="blink">_</span></p>`;
+}
+
+function modeCard() {
+  const sc = S.scoring;
+  return S.mode === 'ylyl'
+    ? `<div class="mode-card"><div class="mt osd">Tonight: <b>You Laugh You Lose</b></div>
+        <p>If a video makes you laugh, you <b>must</b> press <b>Made me laugh</b>. The sender gets ${sc.laugh} pts for everyone who cracks. Right guess = ${sc.guess} pts.</p></div>`
+    : `<div class="mode-card"><div class="mt osd">Tonight: <b>Standard</b></div>
+        <p>Rate every video 0–3 😂. The sender gets ${sc.laugh} pts per 😂. Right guess = ${sc.guess} pts.</p></div>`;
+}
+
+// The laugh control: a 0–3 😂 rating (standard) or the "Made me laugh" button (ylyl).
+function reactionControl(r) {
+  const n = pendingReaction ?? r.myReaction;
+  if (S.mode === 'ylyl') {
+    return `<button class="laugh-btn ylyl ${n ? 'done' : ''}" data-react="${n ? 0 : 1}">
+      <span class="t">${n ? 'You cracked!' : 'Made me laugh'}</span>
+      <span class="s">${n ? 'Tap to take it back' : 'Be honest. You laugh, you press.'}</span>
+    </button>`;
+  }
+  const words = ['Not funny', 'Funny', 'Very funny', 'Crying'];
+  return `<div class="rate">
+    <div class="rate-head osd"><span>How funny?</span><span class="v">${words[n]}</span></div>
+    <div class="rate-row">
+      <button class="zero ${n === 0 ? 'on' : ''}" data-react="0" aria-label="No laughs">0</button>
+      ${[1, 2, 3].map((k) => `<button class="em ${k <= n ? 'lit' : ''} ${k === n ? 'on' : ''}" data-react="${k}" aria-label="${k} laugh${k > 1 ? 's' : ''}">😂</button>`).join('')}
+    </div>
+  </div>`;
 }
 
 function videoItem(v) {
@@ -212,9 +243,7 @@ function gameScreen() {
         <button class="choice ${myGuess === p.id ? 'on' : myGuess ? 'dim' : ''}" style="--c:${esc(p.color)}" data-guess="${esc(p.id)}">${avatar(p)}<span class="nm">${esc(p.name)}</span></button>`).join('')}</div>`
     : '<p class="dim">Nobody to guess. Just enjoy this one!</p>';
   return `${header()}${head}
-    <button class="laugh-btn ${r.laughed ? 'done' : ''}" data-act="laugh" ${r.laughed ? 'disabled' : ''}>
-      <span class="e">😂</span><span class="t">${r.laughed ? 'Laugh sent' : "That's funny!"}</span>
-    </button>
+    ${reactionControl(r)}
     <div class="box">
       <h2>Who sent it?</h2>
       <p class="dim">${myGuess ? 'Locked in. Tap someone else to change.' : `Right guess = ${r.guessPoints} pts`}</p>
@@ -233,7 +262,7 @@ function resultCard(r) {
     return `<div class="box result">
       <div class="big extrude${fooledMost ? '' : ' hot'}">${fooledMost ? 'Fooled \'em!' : 'Busted!'}</div>
       <div class="line">${res.caught} caught you ● ${res.fooled} fooled</div>
-      <div class="pts">😂 ×${res.laughs} = +${res.laughTotal}</div>
+      <div class="pts">${S.mode === 'ylyl' ? `${res.laughs} cracked up` : `😂 ×${res.laughs}`} = +${res.laughTotal}</div>
     </div>`;
   }
   if (!res.guessed) {
@@ -332,17 +361,19 @@ app.addEventListener('click', (e) => {
   if (sym && !sym.disabled) { pick.symbol = sym.dataset.sym; chose.symbol = true; flash = ''; render(true); return; }
   const col = e.target.closest('[data-col]');
   if (col && !col.disabled) { pick.color = col.dataset.col; chose.color = true; flash = ''; render(true); return; }
+  const rx = e.target.closest('[data-react]');
+  if (rx) {
+    const n = Number(rx.dataset.react);
+    pendingReaction = n;
+    socket.emit('react', n);
+    navigator.vibrate?.(n ? [30, 40, 30] : 15);
+    render(true);
+    return;
+  }
   const rm = e.target.closest('[data-remove]');
   if (rm) return socket.emit('removeLink', rm.dataset.remove);
   const a = e.target.closest('[data-act]');
   if (!a) return;
-  if (a.dataset.act === 'laugh') {
-    socket.emit('laugh');
-    a.classList.add('done');
-    a.disabled = true;
-    a.querySelector('.t').textContent = 'Laugh sent';
-    navigator.vibrate?.([30, 40, 30]);
-  }
   if (a.dataset.act === 'edit') {
     editing = true;
     pick = { symbol: S.me.symbol, color: S.me.color };

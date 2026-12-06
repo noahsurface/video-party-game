@@ -1,10 +1,16 @@
 # Clipo Clipo
 
-A Jackbox-style party game. Everyone sends in links to funny videos from their phone. The videos play on the TV, and players use their phones to guess who sent each one and to tap 😂 when something's funny.
+A Jackbox-style party game. Everyone sends in links to funny videos from their phone. The videos play on the TV, and players use their phones to guess who sent each one and to show how funny it was.
 
-- **Right guess:** 100 points (can be changed in Settings)
-- **Each 😂 your video gets:** 50 points (can be changed in Settings)
+Pick one of two modes in **Settings** on the TV:
+
+| Mode | How laughs work | Points |
+|---|---|---|
+| **Standard** | Everyone rates each video **0–3 😂** on their phone. | Right guess **100** ● sender gets **50 per 😂** |
+| **YLYL** (You Laugh You Lose) | If a video makes you laugh, you **must** press **Made me laugh**. The TV shows who cracked. | Right guess **100** ● sender gets **50 per person who laughed** |
+
 - **Videos per player:** you choose 1, 2 or 3 as the maximum. Players can add fewer.
+- Videos always play all the way through.
 
 Nobody installs an app. There are two free ways to run it:
 
@@ -72,35 +78,35 @@ A black window opens showing the game's addresses, and the **TV screen** opens i
 2. Start the game (step 3 above). Press **F** on the TV screen to go fullscreen.
 3. Everyone joins **your main Wi-Fi network** (not a guest network, see Troubleshooting) and scans the QR code on the TV.
 4. Players type their name, pick a symbol and a color, and paste their links. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**.
-5. Choose your settings on the TV, then click **Start the show**.
+5. Choose the mode and settings on the TV, then click **Start the show**.
 
 ---
 
 ## Playing
 
-Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV screen for fullscreen. Players scan the QR code, type their name, pick a symbol and a color for their badge, and paste their links. Each symbol and color can only belong to one player: first come, first served. Grey ones are already taken. Players can change their name or badge in the lobby with **Edit name & badge** without losing their videos. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**. Choose your settings on the TV, then click **Start the show**.
+Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV screen for fullscreen. Players scan the QR code, type their name, pick a symbol and a color for their badge, and paste their links. Each symbol and color can only belong to one player: first come, first served. Grey ones are already taken. Players can change their name or badge in the lobby with **Edit name & badge** without losing their videos. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**. Choose the mode and settings on the TV, then click **Start the show**.
 
 ### TV controls
 | Key | What it does |
 |---|---|
 | **Enter** | Main action: Start / Done watching / Reveal now / Next video |
 | **Space** | Pause or play the video (YouTube & TikTok) |
+| **R** | On the results screen: watch the video again (scores don't change) |
 | **F** | Fullscreen |
 
 The VCR-style buttons in the top corner also include **REW** (restart the video), **EJECT** (skip a video that won't play, no points) and **STOP** (end the game). You can remove a player from the lobby by hovering over their name and clicking ✕.
 
 ### How each round works
-1. The video plays on the TV. Phones show the 😂 button and a "Who sent it?" list. Players can guess while watching.
-2. When the video ends, a countdown starts (15 seconds by default). It ends early once everyone has guessed.
-3. The reveal shows who sent the video, who guessed right, who got fooled, and how many laughs it got.
+1. The video plays on the TV. Phones show the laugh controls (the 0–3 😂 rating, or the **Made me laugh** button in YLYL) and a "Who sent it?" list. Players can guess while watching. Laughs float up the sides of the TV, never over the video.
+2. When the video ends, a countdown starts (15 seconds by default). A strip along the bottom shows who has locked in a guess. The sender appears in it too and "locks in" a few seconds into the countdown, so it doesn't give them away. The countdown ends early once everyone has guessed.
+3. The reveal shows who sent the video, who guessed right, who got fooled, and how many laughs it got. Click **Replay video** (or press **R**) to watch it again.
 
-The person who sent the video sees "🤫 This one's yours!" on their phone instead of the buttons. Nobody can guess or laugh at their own video.
+The person who sent the video sees "This one's yours!" on their phone instead of the buttons. Nobody can guess or laugh at their own video.
 
 ### About each kind of link
 - **YouTube** (including Shorts): starts automatically and moves on when it ends. YouTube's controls are hidden; click the video (or press Space) to pause. A few uploaders block their videos from playing outside YouTube; the game catches most of these when the link is added. Ads may play unless the browser on the laptop is signed in to YouTube Premium.
 - **TikTok:** starts automatically and moves on when it ends. Must be a public video, not a photo post.
 - **Instagram Reels:** Instagram doesn't let other sites control its player, so **click the Reel to play it** and press **Enter** (DONE) when it's over. Must be from a public account.
-- **Max watch time** in Settings cuts off long videos. "Whole video" plays them all the way through.
 
 ---
 

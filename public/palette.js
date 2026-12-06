@@ -27,6 +27,12 @@
     ghost: '<path d="M4.5 22V11a7.5 7.5 0 0 1 15 0v11l-2.5-2.2-2.5 2.2-2.5-2.2L9.5 22 7 19.8z"/><circle class="cut" cx="9.3" cy="10.6" r="1.7"/><circle class="cut" cx="14.7" cy="10.6" r="1.7"/>',
     tree: '<polygon points="12,1.5 18.5,9.5 15.3,9.5 20.5,17 3.5,17 8.7,9.5 5.5,9.5"/><rect x="10.3" y="17" width="3.4" height="5"/>',
     dice: '<rect x="2.5" y="2.5" width="19" height="19" rx="3.5"/><circle class="cut" cx="7.6" cy="7.6" r="1.8"/><circle class="cut" cx="12" cy="12" r="1.8"/><circle class="cut" cx="16.4" cy="16.4" r="1.8"/><circle class="cut" cx="16.4" cy="7.6" r="1.8"/><circle class="cut" cx="7.6" cy="16.4" r="1.8"/>',
+    cat: '<path d="M12 21.5c-5 0-8.5-3-8.5-7.5V2.8l5 3.8a9.6 9.6 0 0 1 7 0l5-3.8V14c0 4.5-3.5 7.5-8.5 7.5z"/><circle class="cut" cx="8.8" cy="12.8" r="1.5"/><circle class="cut" cx="15.2" cy="12.8" r="1.5"/><path class="cut" d="M10.6 16h2.8L12 17.7z"/>',
+    mushroom: '<path d="M1.8 12.4a10.2 10.2 0 0 1 20.4 0z"/><rect x="8.4" y="13.8" width="7.2" height="8.2" rx="2"/><circle class="cut" cx="8" cy="8.4" r="1.7"/><circle class="cut" cx="14.6" cy="6.6" r="1.5"/><circle class="cut" cx="17.2" cy="10.4" r="1.1"/>',
+    planet: '<circle cx="12" cy="12" r="6.6"/><ellipse class="cs" cx="12" cy="12" rx="10.6" ry="3.4" transform="rotate(-22 12 12)" stroke-width="3.4"/><ellipse class="st" cx="12" cy="12" rx="10.6" ry="3.4" transform="rotate(-22 12 12)" stroke-width="1.6"/>',
+    rocket: '<path d="M12 1.5c3.6 2.6 5.2 6.6 5.2 11.2V17H6.8v-4.3c0-4.6 1.6-8.6 5.2-11.2z"/><circle class="cut" cx="12" cy="9" r="2.1"/><path d="M6.6 12.2L3 16.2v4.4l3.6-2.4zM17.4 12.2l3.6 4v4.4l-3.6-2.4zM9.4 18.4h5.2L12 23z"/>',
+    cactus: '<path d="M10 21V4.3a2 2 0 0 1 4 0V21z"/><path d="M10 14.4H7.4A2.4 2.4 0 0 1 5 12V7.6a1.5 1.5 0 0 1 3 0v3.8h2zM14 11.8h2V6.4a1.5 1.5 0 0 1 3 0v5a3.4 3.4 0 0 1-3.4 3.4H14z"/><rect x="5.5" y="20" width="13" height="2.4" rx="1.2"/>',
+    pizza: '<path d="M12 22.6L2.4 4.6Q12 0 21.6 4.6z"/><path class="cs" d="M3.6 6.9Q12 2.6 20.4 6.9" stroke-width="1.3"/><circle class="cut" cx="9.6" cy="9" r="1.7"/><circle class="cut" cx="14.6" cy="10.2" r="1.5"/><circle class="cut" cx="11.8" cy="14.8" r="1.4"/>',
   };
 
   // 20 colours, chosen to stay distinct from each other and readable on the blue screen.

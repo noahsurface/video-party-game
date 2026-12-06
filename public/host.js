@@ -5,6 +5,7 @@ let lobbySig = '';
 let finalSig = '';
 let revealSig = '';
 let lastScene = '';
+let replaying = false;        // host is re-watching the video from the reveal screen
 const countdown = makeCountdown();
 
 const PW_KEY = 'hhw-host-password';
@@ -42,7 +43,7 @@ function showPasswordGate(reason) {
 // Free hosts put the game to sleep when nobody visits; a light ping keeps it awake while this screen is open.
 setInterval(() => { fetch('/ping', { cache: 'no-store' }).catch(() => {}); }, 4 * 60 * 1000);
 socket.on('state', (s) => { S = s; render(); });
-socket.on('laugh', ({ color }) => spawnLaugh(color));
+socket.on('laugh', (l) => spawnLaugh(l));
 socket.on('notice', (msg) => toast(msg));
 socket.on('disconnect', () => toast(S?.online ? 'Signal lost. Reconnecting…' : 'Signal lost. Is the game window still open?', 600000));
 socket.on('connect', () => hideToast());
@@ -56,7 +57,8 @@ function render() {
   const scene = S.phase + (S.round ? S.round.key + S.round.stage : '');
   if (scene !== lastScene) { if (lastScene) trackingSweep(); lastScene = scene; }
   document.body.classList.toggle('in-game', S.phase === 'playing');
-  document.body.classList.toggle('watching', S.phase === 'playing' && S.round?.stage === 'watching');
+  if (S.phase !== 'playing' || S.round?.stage !== 'reveal') replaying = false;
+  document.body.classList.toggle('watching', S.phase === 'playing' && (S.round?.stage === 'watching' || replaying));
   if (S.phase !== 'playing') Player.destroy();
   if (S.phase === 'lobby') renderLobby();
   if (S.phase === 'playing') renderGame();
@@ -76,12 +78,14 @@ setInterval(() => { const c = $('#osdClock'); if (c) c.textContent = clock(); },
 // Lobby: a VCR blue screen with an on-screen menu
 // ---------------------------------------------------------------------------
 const SETTINGS = [
+  { key: 'mode', label: 'Mode', opts: [['standard', 'Standard'], ['ylyl', 'YLYL']] },
   { key: 'maxVideos', label: 'Videos each', opts: [[1, '1'], [2, '2'], [3, '3']] },
   { key: 'guessSeconds', label: 'Guess time', opts: [[10, '10s'], [15, '15s'], [20, '20s'], [30, '30s']] },
-  { key: 'maxWatchSeconds', label: 'Max watch', opts: [[0, 'Full'], [30, '30s'], [60, '1m'], [90, '1m30'], [120, '2m']] },
-  { key: 'guessPoints', label: 'Right guess', opts: [[100, '100'], [200, '200']] },
-  { key: 'laughPoints', label: 'Per laugh', opts: [[25, '25'], [50, '50'], [100, '100']] },
 ];
+const MODE_TEXT = {
+  standard: (sc) => `<b>Standard:</b> rate every video 0–3 😂 <span class="dot">●</span> <b>${sc.laugh} pts per 😂</b> to the sender <span class="dot">●</span> <b>Right guess ${sc.guess} pts</b>`,
+  ylyl: (sc) => `<b>You Laugh You Lose:</b> laugh and you must press the button <span class="dot">●</span> <b>${sc.laugh} pts</b> to the sender for each person who cracks <span class="dot">●</span> <b>Right guess ${sc.guess} pts</b>`,
+};
 
 function renderLobby() {
   const sig = JSON.stringify([S.players, S.settings, S.joinUrls, S.totalVideos]);
@@ -111,7 +115,7 @@ function renderLobby() {
         <div>
           <div class="osd small">Scan or go to</div>
           <div class="url ${url.length > 30 ? 'long' : ''}">${esc(url.replace(/^https?:\/\//, '')).replace(/\./g, '.<wbr>')}</div>
-          <div class="osd net">${S.online ? 'Wi-Fi or mobile data' : 'Phones on the same Wi-Fi'}</div>
+          ${S.online ? '' : '<div class="osd net">Phones on the same Wi-Fi</div>'}
           ${S.joinUrls.length > 1 ? `
             <div class="osd net" style="font-size:1.4em">Can't connect? Try:
               <select id="ipSelect">${S.joinUrls.map((u) => `<option value="${esc(u.address)}">${esc(u.address)} (${esc(u.name)})</option>`).join('')}</select>
@@ -119,8 +123,8 @@ function renderLobby() {
         </div>
       </div>` : '<p class="no-network osd">No network found. Connect to Wi-Fi, then restart the game.</p>'}
       <div class="fineprint">
-        Send in your funniest clips <span class="dot">●</span> Watch them on the big screen <span class="dot">●</span> Guess who sent each one<br>
-        <b>Right guess ${S.settings.guessPoints} pts</b> <span class="dot">●</span> <b>Each laugh ${S.settings.laughPoints} pts to the sender</b> <span class="dot">●</span> Keep your picks secret!
+        Send in your funniest clips <span class="dot">●</span> Watch them on the big screen <span class="dot">●</span> Guess who sent each one <span class="dot">●</span> Keep your picks secret!<br>
+        ${(MODE_TEXT[S.settings.mode] || MODE_TEXT.standard)(S.scoring)}
       </div>
     </div>
     <div class="right">
@@ -169,7 +173,8 @@ function renderGame() {
   if (r.key !== Player.key) Player.load(r);
 
   $('#count').textContent = `Video ${String(r.index).padStart(2, '0')}/${String(r.total).padStart(2, '0')}`;
-  $('#guessedCount').textContent = r.stage === 'reveal' ? '' : `Votes ${r.guessedIds.length}/${r.eligibleIds.length}`;
+  $('#guessedCount').textContent = r.stage === 'reveal' ? '' : `Votes ${r.guessedIds.length}/${r.voterIds.length}`;
+  $('#game').classList.toggle('insta', r.video?.platform === 'instagram');
   updatePlayState();
 
   const ctl = {
@@ -178,7 +183,12 @@ function renderGame() {
       + vcrBtn('done', 'Done', '▶▶', { cls: 'main', kbd: 'Enter', title: 'Done watching: start guessing' })
       + vcrBtn('skip', 'Eject', '⏏', { title: 'Skip this video (no points)' }),
     guessing: vcrBtn('revealNow', 'Reveal', '▶▶', { cls: 'main', kbd: 'Enter' }) + vcrBtn('skip', 'Eject', '⏏', { title: 'Skip this video (no points)' }),
-    reveal: vcrBtn('next', r.isLast ? 'Results' : 'Next', '▶', { cls: 'main', kbd: 'Enter' }),
+    reveal: replaying
+      ? (r.video?.platform === 'instagram' ? '' : vcrBtn('pause', 'Pause', '▶❚❚', { kbd: 'Space' }))
+        + vcrBtn('replay', 'Rew', '◀◀', { title: 'Restart video' })
+        + vcrBtn('backToResults', 'Back', '■', { cls: 'main', kbd: 'Enter', title: 'Back to the results' })
+      : vcrBtn('rewatch', 'Replay', '◀◀', { kbd: 'R', title: 'Watch this video again' })
+        + vcrBtn('next', r.isLast ? 'Results' : 'Next', '▶', { cls: 'main', kbd: 'Enter' }),
   }[r.stage];
   $('#controls').innerHTML = ctl + vcrBtn('end', 'Stop', '■', { cls: 'rec', title: 'End the game now' }) + vcrBtn('fullscreen', 'Full', '⛶', { kbd: 'F', title: 'Fullscreen' });
 
@@ -190,17 +200,20 @@ function renderGame() {
       <h2 class="extrude">Who sent it?</h2>
       <div class="timer extrude hot" id="timer">${countdown.left()}</div>
       <div class="sub osd">Lock in your guess on your phone</div>
-      <div class="voters">${r.eligibleIds.map((id) => byId[id]).filter(Boolean).map((p) => `
-        <div class="voter ${r.guessedIds.includes(p.id) ? 'done' : ''}">${avatar(p)}<span class="nm">${esc(p.name)}</span><span class="st">${r.guessedIds.includes(p.id) ? 'LOCKED' : '...'}</span></div>`).join('')}
+      <div class="voters">
+        <div class="vh osd"><span>Locked in</span><span>${r.guessedIds.length}/${r.voterIds.length}</span></div>
+        <div class="vrow">${r.voterIds.map((id) => byId[id]).filter(Boolean).map((p) => `
+          <div class="voter ${r.guessedIds.includes(p.id) ? 'done' : ''}">${avatar(p)}<span class="nm">${esc(p.name)}</span></div>`).join('')}
+        </div>
       </div>`;
   }
   $('#guessOverlay').hidden = r.stage !== 'guessing';
 
   if (r.stage === 'reveal') {
-    Player.destroy(true);
+    if (!replaying) Player.destroy(true);
     renderReveal(r);
   } else revealSig = '';
-  $('#revealOverlay').hidden = r.stage !== 'reveal';
+  $('#revealOverlay').hidden = r.stage !== 'reveal' || replaying;
 }
 
 function updatePlayState() {
@@ -208,8 +221,10 @@ function updatePlayState() {
   if (!el || !S?.round) return;
   const st = S.round.stage;
   let txt = '▶ PLAY';
-  if (st === 'watching' && Player.state === 'paused') txt = '❚❚ PAUSE';
-  else if (st !== 'watching') txt = '■ STOP';
+  const live = st === 'watching' || replaying;
+  if (live && Player.state === 'paused') txt = '❚❚ PAUSE';
+  else if (!live) txt = '■ STOP';
+  else if (replaying) txt = '◀◀ REPLAY';
   const secs = Math.floor(Player.playedMs / 1000);
   const tc = `${Math.floor(secs / 3600)}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   el.textContent = `${txt}  ${tc}`;
@@ -228,14 +243,19 @@ function renderReveal(r) {
   const rows = [
     res.correct.length ? row('Caught it', res.correct.map(nm).join(', '), `+${res.guessPoints} each`) : row('Caught it', 'Nobody!'),
     res.wrong.length ? row('Fooled', res.wrong.map((w) => `${nm(w.id)} <span class="said">(said ${nm(w.guessed)})</span>`).join(', ')) : '',
-    row('Laughs', res.laughs ? `×${res.laughs}` : 'Tough crowd', res.laughTotal ? `+${res.laughTotal} ${esc(sub.name)}` : ''),
+    S.settings.mode === 'ylyl'
+      ? row('Cracked up', res.laughers.length ? res.laughers.map(nm).join(', ') : 'Nobody. Stone faces!', res.laughTotal ? `+${res.laughTotal} ${esc(sub.name)}` : '')
+      : row('Laughs', res.laughs ? `😂 ×${res.laughs}` : 'Tough crowd', res.laughTotal ? `+${res.laughTotal} ${esc(sub.name)}` : ''),
   ].join('');
   $('#revealOverlay').innerHTML = `
     <div class="reveal-main">
       <div class="kicker osd">That tape came from…</div>
       <div class="big-who ${sub.name.length > 13 ? 'xlong' : sub.name.length > 9 ? 'long' : ''}" style="--c:${esc(sub.color)}">${avatar(sub)}<span class="n">${esc(sub.name)}</span></div>
       <div class="ledger">${rows}</div>
-      <button class="btn go" data-act="next">${r.isLast ? '▶ Final results' : '▶ Next video'}<kbd>Enter</kbd></button>
+      <div class="reveal-btns">
+        <button class="btn go" data-act="next">${r.isLast ? '▶ Final results' : '▶ Next video'}<kbd>Enter</kbd></button>
+        <button class="btn" data-act="rewatch">◀◀ Replay video<kbd>R</kbd></button>
+      </div>
     </div>
     ${ratings(S.leaderboard.slice(0, 10), 'Ratings')}`;
 }
@@ -244,7 +264,7 @@ function ratings(list, title, detail) {
   return `<div class="ratings"><div class="osd-head osd"><span>${title}</span><span>Pts</span></div>${list.map((p, i) => `
     <div class="rrow">
       <span class="rk">${i + 1}</span>${avatar(p)}
-      <span class="nm">${esc(p.name)}${detail ? `<span class="det">${p.correct} right ● ${p.laughsReceived} laughs ● fooled ${p.fooled}</span>` : ''}</span>
+      <span class="nm">${esc(p.name)}${detail ? `<span class="det">${p.correct} right ● ${S.settings.mode === 'ylyl' ? `made ${p.laughsReceived} laugh` : `${p.laughsReceived} 😂`} ● fooled ${p.fooled}</span>` : ''}</span>
       <span class="sc">${String(p.score).padStart(4, '0')}</span>
     </div>`).join('')}</div>`;
 }
@@ -430,11 +450,27 @@ const Player = {
     this.lastTick = now;
     if (!this.key || this.ended || this.state !== 'playing') return;
     this.playedMs += dt;
-    const cap = S?.settings?.maxWatchSeconds || 0;
-    if (cap && this.playedMs >= cap * 1000) this.markEnded();
+  },
+
+  // Watch the video again from the results screen (no points change).
+  replay() {
+    if (!this.video || S?.round?.stage !== 'reveal') return;
+    replaying = true;
+    this.destroy(true);
+    this.ended = false;
+    this.mount();
+    render();
+  },
+  stopReplay() {
+    if (!replaying) return;
+    replaying = false;
+    this.destroy(true);
+    this.ended = true;
+    render();
   },
 
   markEnded() {
+    if (replaying) return this.stopReplay();
     if (this.ended || !this.key) return;
     this.ended = true;
     this.pause();
@@ -480,10 +516,12 @@ const Player = {
     const key = this.key;
     const show = () => {
       if (key !== this.key) return;
+      if (replaying) return this.msg(`Tracking error: ${esc(text)}<br><button class="btn go" data-act="backToResults">■ Back to results</button>`, true);
       this.msg(`Tracking error: ${esc(text)}<br><button class="btn go" data-act="skip">⏏ Skip this video (${n})</button>`, true);
     };
     show();
     const iv = setInterval(() => {
+      if (replaying) { clearInterval(iv); return; }
       if (key !== this.key || S.round?.stage !== 'watching') return clearInterval(iv);
       n--;
       if (n <= 0) { clearInterval(iv); socket.emit('host:skip'); } else show();
@@ -528,16 +566,57 @@ setInterval(() => {
 // ---------------------------------------------------------------------------
 // Laughs
 // ---------------------------------------------------------------------------
-function spawnLaugh(color) {
+// Laughs float up the empty space on either side of the video, never over it.
+function laughLanes() {
+  const W = window.innerWidth;
+  const showingVideo = S?.round?.stage === 'watching' || replaying;
+  const box = $('#videoBox').getBoundingClientRect();
+  // No video on screen (countdown/results): keep to the outer edges, clear of the big text.
+  const left = showingVideo && box.width ? box.left : W * 0.15;
+  const right = showingVideo && box.width ? box.right : W * 0.85;
+  return [[0, left], [right, W]];
+}
+
+function spawnLaugh({ count = 1, mode, player } = {}) {
+  for (let k = 0; k < Math.min(count, 3); k++) setTimeout(() => floatOne(mode, player), k * 220);
+}
+
+function floatOne(mode, player) {
   const el = document.createElement('div');
-  const ha = Math.random() < 0.3;
-  el.className = ha ? 'laugh ha' : 'laugh';
-  el.textContent = ha ? ['HA!', 'HAHA', 'LOL'][Math.floor(Math.random() * 3)] : '😂';
-  el.style.left = (5 + Math.random() * 85) + 'vw';
-  el.style.setProperty('--dx', (Math.random() * 20 - 10) + 'vw');
-  el.style.setProperty('--rot', (Math.random() * 60 - 30) + 'deg');
-  if (!ha) el.style.filter = `drop-shadow(0.06em 0.06em 0 ${color})`;
+  if (mode === 'ylyl' && player) {
+    // You Laugh You Lose: everyone sees who cracked.
+    el.className = 'laugh lost';
+    el.innerHTML = `${avatar(player)}<span class="nm">${esc(player.name)}</span><span class="ha">HA!</span>`;
+  } else {
+    el.className = 'laugh';
+    el.textContent = '😂';
+    if (player?.color) el.style.filter = `drop-shadow(0.06em 0.06em 0 ${player.color})`;
+  }
+  el.style.visibility = 'hidden';
   $('#laughLayer').appendChild(el);
+  const lanes = laughLanes().map(([a, b]) => ({ a, b, w: b - a }));
+  const widest = Math.max(...lanes.map((l) => l.w));
+  // (offsetWidth ignores the rise animation's scale.) It grows ~10% and tilts while rising, so leave a margin; shrink it if even the widest lane is tight.
+  let w = el.offsetWidth;
+  const maxW = (widest - 16) / 1.35;
+  if (w > maxW && maxW > 10) {
+    const fs = parseFloat(getComputedStyle(el).fontSize);
+    el.style.fontSize = (fs * maxW / w) + 'px';
+    w = el.offsetWidth;
+  }
+  const need = w * 1.35 + 16;
+  const pool = lanes.filter((l) => l.w >= need);
+  const usable = pool.length ? pool : [lanes.sort((x, y) => y.w - x.w)[0]];
+  // Pick a side, weighted by how much room it has.
+  let at = Math.random() * usable.reduce((n, l) => n + l.w, 0);
+  let lane = usable[0];
+  for (const l of usable) { if (at < l.w) { lane = l; break; } at -= l.w; }
+  const pad = w * 0.18 + 8;
+  const room = Math.max(0, lane.w - w - 2 * pad);
+  el.style.left = (lane.a + pad + Math.random() * room) + 'px';
+  el.style.setProperty('--dx', ((Math.random() * 2 - 1) * Math.min(room / 3, 30)) + 'px');
+  el.style.setProperty('--rot', (Math.random() * 30 - 15) + 'deg');
+  el.style.visibility = '';
   setTimeout(() => el.remove(), 3400);
 }
 
@@ -550,9 +629,11 @@ function act(name) {
     case 'start': socket.emit('host:start'); break;
     case 'pause': Player.togglePause(); break;
     case 'replay': Player.restart(); break;
+    case 'rewatch': if (stage === 'reveal' && !replaying) Player.replay(); break;
+    case 'backToResults': Player.stopReplay(); break;
     case 'done': if (stage === 'watching') { Player.markEnded(); } break;
     case 'revealNow': socket.emit('host:revealNow'); break;
-    case 'next': socket.emit('host:next'); break;
+    case 'next': replaying = false; socket.emit('host:next'); break;
     case 'skip': socket.emit('host:skip'); break;
     case 'end': if (confirm('End the game now and show final scores?')) socket.emit('host:end'); break;
     case 'playAgain': socket.emit('host:playAgain'); break;
@@ -567,7 +648,10 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (b) return act(b.dataset.act);
   const s = e.target.closest('[data-setting]');
-  if (s) return socket.emit('host:settings', { [s.dataset.setting]: Number(s.dataset.value) });
+  if (s) {
+    const v = s.dataset.value;
+    return socket.emit('host:settings', { [s.dataset.setting]: /^\d+$/.test(v) ? Number(v) : v });
+  }
   const k = e.target.closest('[data-kick]');
   if (k && confirm('Remove this player from the game?')) socket.emit('host:kick', k.dataset.kick);
 });
@@ -580,8 +664,9 @@ document.addEventListener('keydown', (e) => {
     if (S?.phase === 'lobby') act('start');
     else if (stage === 'watching') act('done');
     else if (stage === 'guessing') act('revealNow');
-    else if (stage === 'reveal') act('next');
-  } else if (e.key === ' ' && stage === 'watching') { e.preventDefault(); act('pause'); }
+    else if (stage === 'reveal') act(replaying ? 'backToResults' : 'next');
+  } else if (e.key === ' ' && (stage === 'watching' || replaying)) { e.preventDefault(); act('pause'); }
+  else if ((e.key === 'r' || e.key === 'R') && stage === 'reveal' && !replaying) act('rewatch');
   else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
 });
 
