@@ -238,6 +238,20 @@ kbd { font-family: inherit; font-size: 0.75em; opacity: 0.7; border: 1px solid c
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center;
   background: rgba(0, 0, 0, 0.85); font-size: 2em; font-weight: 800; cursor: pointer;
 }
+#gate {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 2em;
+  background: radial-gradient(1000px 600px at 30% 20%, #1d4a3c, #071410 80%);
+}
+.gate-card { width: min(34em, 92vw); display: flex; flex-direction: column; gap: 0.9em; font-size: 1.15em; text-align: center; }
+.gate-card .logo { font-size: 3.4em; }
+.gate-card p { margin: 0; }
+.gate-card a { color: var(--gold); }
+.gate-card input {
+  font: inherit; font-size: 1.2em; padding: 0.7em 0.9em; border-radius: 12px; text-align: center;
+  border: 2px solid var(--line); background: rgba(0, 0, 0, 0.3); color: var(--text); outline: none;
+}
+.gate-card input:focus { border-color: var(--gold); }
+.gate-card .btn { font-size: 1.2em; }
 #toast {
   position: fixed; left: 50%; bottom: 1.5em; transform: translateX(-50%); z-index: 60;
   background: #222; border: 1px solid var(--line); padding: 0.7em 1.3em; border-radius: 16px; font-weight: 700;

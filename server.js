@@ -15,6 +15,11 @@ const { resolveLink } = require('./links');
 const START_PORT = Number(process.env.PORT) || 3000;
 const SAVE_FILE = path.join(__dirname, 'saved-game.json');
 const ALLOW_REMOTE_HOST = process.env.ALLOW_REMOTE_HOST === '1';
+// When hosted online (e.g. Render), the TV screen is protected by this password.
+const HOST_PASSWORD = (process.env.HOST_PASSWORD || '').trim();
+// Public web address of the game. Render sets RENDER_EXTERNAL_URL automatically.
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+const ONLINE = !!PUBLIC_URL;
 
 const AVATARS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🍪', '🧦', '🎁', '🔔', '⭐', '🧝', '🐧', '❄️', '🍫', '🥛', '🕯️', '🛷', '🧸', '🍬', '🎀'];
 const COLORS = ['#e63946', '#2a9d8f', '#f4a261', '#8ecae6', '#e9c46a', '#b5179e', '#90be6d', '#ff70a6', '#4cc9f0', '#f77f00', '#a0c4ff', '#80ed99', '#ffd166', '#c77dff', '#ef476f', '#06d6a0', '#ffadad', '#9bf6ff', '#fdffb6', '#bdb2ff'];
@@ -246,6 +251,7 @@ function hostView() {
     phase: game.phase,
     settings: game.settings,
     joinUrls: joinUrls(),
+    online: ONLINE,
     players: playersArr().map((p) => ({ ...publicPlayer(p), count: p.videos.length, score: p.score })),
     totalVideos: playersArr().reduce((n, p) => n + p.videos.length, 0),
   };
@@ -353,9 +359,16 @@ function lanAddresses() {
 }
 
 function joinUrls() {
+  if (ONLINE) return [{ name: 'Internet', address: PUBLIC_URL, url: PUBLIC_URL }];
   const list = lanAddresses().map((a) => ({ ...a, url: `http://${a.address}:${PORT}` }));
   if (preferredIp) list.sort((a, b) => (b.address === preferredIp) - (a.address === preferredIp));
   return list;
+}
+
+function safeEqual(a, b) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 function isLocal(addr) {
@@ -413,12 +426,9 @@ const io = new Server(server, { maxHttpBufferSize: 1e5, pingInterval: 10000, pin
 
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'play.html')));
-app.get('/host', (req, res) => {
-  if (!ALLOW_REMOTE_HOST && !isLocal(req.socket.remoteAddress)) {
-    return res.status(403).send('<h2 style="font-family:sans-serif">The TV screen can only be opened on the computer running the game.<br><a href="/">Join as a player instead</a></h2>');
-  }
-  res.sendFile(path.join(__dirname, 'public', 'host.html'));
-});
+// The page itself is public; controlling the game needs the host password (checked over the socket).
+app.get('/host', (req, res) => res.sendFile(path.join(__dirname, 'public', 'host.html')));
+app.get('/ping', (req, res) => res.type('text/plain').send('ok'));
 app.get('/qr.svg', async (req, res) => {
   const text = String(req.query.u || '').slice(0, 200);
   try {
@@ -441,8 +451,13 @@ io.on('connection', (socket) => {
   };
 
   // ----- Host (TV) -----
-  socket.on('host:hello', () => {
-    if (!local && !ALLOW_REMOTE_HOST) return socket.emit('host:denied');
+  socket.on('host:hello', (data) => {
+    const given = String((data && data.password) || '');
+    const passwordOk = HOST_PASSWORD && safeEqual(given, HOST_PASSWORD);
+    if (!(local && !ONLINE) && !ALLOW_REMOTE_HOST && !passwordOk) {
+      // Slow down guessing a little.
+      return setTimeout(() => socket.emit('host:denied', { reason: HOST_PASSWORD ? (given ? 'wrong' : 'password') : 'notset' }), given ? 800 : 0);
+    }
     socket.join('hosts');
     socket.data.host = true;
     socket.emit('state', hostView());
@@ -588,7 +603,7 @@ io.on('connection', (socket) => {
 // Start
 // ---------------------------------------------------------------------------
 function openBrowser(url) {
-  if (process.env.NO_OPEN === '1') return;
+  if (process.env.NO_OPEN === '1' || ONLINE || process.env.RENDER) return;
   const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
   exec(cmd, () => {});
 }
@@ -604,7 +619,10 @@ function listen(port, triesLeft = 10) {
     const urls = joinUrls();
     const line = '-'.repeat(60);
     console.log(`\n${line}\n  🎄  HO HO WHO?  is running!\n${line}`);
-    console.log(`  TV screen (open on THIS computer):  http://localhost:${PORT}/host`);
+    console.log(ONLINE
+      ? `  TV screen:                          ${PUBLIC_URL}/host   (needs the host password)`
+      : `  TV screen (open on THIS computer):  http://localhost:${PORT}/host`);
+    if (ONLINE && !HOST_PASSWORD) console.log('  ⚠  HOST_PASSWORD is not set, so nobody can open the TV screen. Add it in your host\'s settings.');
     if (urls.length) {
       console.log(`  Players join on their phones at:   ${urls[0].url}`);
       for (const u of urls.slice(1)) console.log(`                                 or:   ${u.url}   (${u.name})`);

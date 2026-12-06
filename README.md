@@ -6,21 +6,55 @@ A Jackbox-style party game. Everyone sends in links to funny videos from their p
 - **Each 😂 your video gets:** 50 points (can be changed in Settings)
 - **Videos per player:** you choose 1, 2 or 3 as the maximum. Players can add fewer.
 
-Everything runs on your laptop over your home Wi-Fi. It's free, and nobody installs an app.
+Nobody installs an app. There are two free ways to run it:
+
+- **Online with Render (easiest):** the game lives at a web address. On party night you just open it in a browser. Guests can join on Wi-Fi or mobile data.
+- **On your laptop:** runs entirely on your computer over your home Wi-Fi. Useful as a backup that doesn't depend on any website.
 
 ---
 
-## One-time setup (about 5 minutes)
+## Option A: Play online with Render (free)
 
-### 1. Install Node.js
+### One-time setup (about 5 minutes)
+1. Go to <https://render.com> and click **Get Started**. Choose **GitHub** to sign up, and allow Render to see this repository when GitHub asks.
+2. In the Render dashboard, click **+ New** → **Web Service**.
+3. Pick the **video-party-game** repository and click **Connect**.
+4. Fill in the form:
+   - **Name:** anything, e.g. `ho-ho-who`. It becomes part of your web address.
+   - **Language:** Node
+   - **Branch:** main
+   - **Build Command:** `npm install`
+   - **Start Command:** `node server.js`
+   - **Instance Type:** **Free**
+5. Under **Environment Variables**, click **Add Environment Variable**. Enter `HOST_PASSWORD` as the name and a password of your choice as the value. Only you need it: it unlocks the TV screen.
+6. Click **Deploy Web Service**. After a few minutes the log says **Your service is live 🎉**. Your address is shown near the top, like `https://ho-ho-who.onrender.com`.
+
+### Party night
+1. On the laptop connected to the TV, open **`https://YOUR-ADDRESS.onrender.com/host`** in Chrome or Edge. Bookmark it.
+2. Enter your host password (only the first time on that browser).
+3. Guests scan the QR code with their phones. Then play as described under **Playing** below.
+
+**Good to know about Render's free plan:**
+- The game **goes to sleep after about 15 minutes with no visitors**. Opening the address wakes it up, which can take a minute. Open the TV screen a few minutes before you want to start.
+- While the TV screen is open, it keeps the game awake.
+- If Render restarts the game (rare, and also happens whenever the code is updated), a game in progress is lost. Don't update the code during the party.
+- When this repository changes on GitHub, Render updates the game automatically.
+
+---
+
+## Option B: Run it on your laptop
+
+### One-time setup (about 5 minutes)
+
+#### 1. Install Node.js
 Download the **LTS** version from <https://nodejs.org> and install it with the default options. Works on Windows and Mac.
 
-### 2. Download the game
+#### 2. Download the game
 On this page on GitHub, click the green **Code** button → **Download ZIP**, then unzip it somewhere easy to find, like your Desktop.
 
 The first time you start the game it downloads a few small pieces it needs (about 30 seconds, internet required). After that it starts instantly.
 
-### 3. Start the game
+#### 3. Start the game
 - **Windows:** double-click **`start-windows.bat`**.
   - If Windows shows "Windows protected your PC", click **More info → Run anyway**.
   - When **Windows Defender Firewall** asks about Node.js, tick **Private networks** and click **Allow**. *Without this, phones can't connect.*
@@ -32,15 +66,19 @@ A black window opens showing the game's addresses, and the **TV screen** opens i
 
 > Use **Google Chrome** or **Microsoft Edge** for the TV screen. They handle video autoplay best. If a different browser opened, copy the address `http://localhost:3000/host` into Chrome.
 
----
-
-## Party night
+### Party night (laptop)
 
 1. **Connect the laptop to the TV.** An HDMI cable is best: picture and sound come out of the TV. AirPlay mirroring (Mac to Apple TV) also works but can stutter.
 2. Start the game (step 3 above). Press **F** on the TV screen to go fullscreen.
 3. Everyone joins **your main Wi-Fi network** (not a guest network, see Troubleshooting) and scans the QR code on the TV.
 4. Players type their name and paste their links. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**.
 5. Choose your settings on the TV, then click **Start the show**.
+
+---
+
+## Playing
+
+Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV screen for fullscreen. Players scan the QR code, type their name, and paste their links. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**. Choose your settings on the TV, then click **Start the show**.
 
 ### TV controls
 | Key | What it does |
@@ -68,7 +106,7 @@ The person who sent the video sees "🤫 This one's yours!" on their phone inste
 
 ## Troubleshooting
 
-**Phones can't open the address / the page just spins**
+**Phones can't open the address / the page just spins (laptop version)**
 - Make sure phones are on the **same Wi-Fi** as the laptop, and have **mobile data** off or are definitely on Wi-Fi.
 - **Windows:** your Wi-Fi may be set to *Public*. Go to **Settings → Network & internet → Wi-Fi → (your network)** and set **Network profile type** to **Private**. Then restart the game. If you clicked "Cancel" on the firewall pop-up, open **Windows Security → Firewall & network protection → Allow an app through firewall** and tick **Private** for Node.js.
 - **Guest networks** and some mesh/office networks block devices from talking to each other ("AP isolation"). Use your main network.
@@ -78,7 +116,11 @@ The person who sent the video sees "🤫 This one's yours!" on their phone inste
 
 **No sound:** click anywhere on the TV screen once. Browsers only allow sound after a click. Check the TV/laptop volume and that the laptop's sound output is set to the TV.
 
-**I closed the black window by accident:** start the game again. It picks up where you left off (it saves as you go), and phones reconnect by themselves. Click **New game** on the TV for a completely fresh start.
+**Online: the page shows a loading screen for a while:** the game was asleep. Give it a minute.
+
+**Online: "The TV screen is locked because no host password has been set":** in Render, open your service → **Environment**, add `HOST_PASSWORD`, and save. Render restarts the game with it.
+
+**Laptop: I closed the black window by accident:** start the game again. It picks up where you left off (it saves as you go), and phones reconnect by themselves. Click **New game** on the TV for a completely fresh start.
 
 **Port already in use:** the game automatically tries the next port (3001, 3002, …). Use the address shown in the black window.
 

@@ -6,14 +6,44 @@ let finalSig = '';
 let revealSig = '';
 const countdown = makeCountdown();
 
-socket.on('connect', () => socket.emit('host:hello'));
-socket.on('host:denied', () => {
-  document.body.innerHTML = '<h2 style="padding:2em">The TV screen only works on the computer running the game. Open <b>http://localhost:3000/host</b> there.</h2>';
-});
+const PW_KEY = 'hhw-host-password';
+socket.on('connect', () => socket.emit('host:hello', { password: localStorage.getItem(PW_KEY) || '' }));
+socket.on('host:denied', ({ reason } = {}) => showPasswordGate(reason));
+socket.on('state', () => { $('#gate').hidden = true; });
+
+function showPasswordGate(reason) {
+  const gate = $('#gate');
+  gate.hidden = false;
+  if (reason === 'notset') {
+    gate.innerHTML = `<div class="gate-card"><h1 class="logo">${logo()}</h1>
+      <p>The TV screen is locked because no host password has been set.</p>
+      <p class="muted">Add a <b>HOST_PASSWORD</b> environment variable in your hosting settings (Render → your service → Environment), then reload this page.</p>
+      <p class="muted">Joining as a player? <a href="/">Go to the player page</a>.</p></div>`;
+    return;
+  }
+  if (reason === 'wrong') localStorage.removeItem(PW_KEY);
+  gate.innerHTML = `<form class="gate-card" id="gateForm"><h1 class="logo">${logo()}</h1>
+      <p>Enter the host password to open the TV screen.</p>
+      <input id="gatePw" type="password" autocomplete="current-password" placeholder="Host password" autofocus>
+      <button class="btn primary" type="submit">Open TV screen</button>
+      <div class="err">${reason === 'wrong' ? 'That password is not right.' : ''}</div>
+      <p class="muted">Joining as a player? <a href="/">Go to the player page</a>.</p></form>`;
+  $('#gateForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pw = $('#gatePw').value;
+    if (!pw) return;
+    localStorage.setItem(PW_KEY, pw);
+    socket.emit('host:hello', { password: pw });
+  });
+  $('#gatePw').focus();
+}
+
+// Free hosts put the game to sleep when nobody visits; a light ping keeps it awake while this screen is open.
+setInterval(() => { fetch('/ping', { cache: 'no-store' }).catch(() => {}); }, 4 * 60 * 1000);
 socket.on('state', (s) => { S = s; render(); });
 socket.on('laugh', ({ color }) => spawnLaugh(color));
 socket.on('notice', (msg) => toast(msg));
-socket.on('disconnect', () => toast('Lost connection to the game server. Is its window still open?', 600000));
+socket.on('disconnect', () => toast(S?.online ? 'Lost connection to the game server. Reconnecting…' : 'Lost connection to the game server. Is its window still open?', 600000));
 socket.on('connect', () => hideToast());
 
 letItSnow(60);
@@ -70,8 +100,8 @@ function renderLobby() {
         <img src="/qr.svg?u=${encodeURIComponent(url)}" alt="QR code">
         <div>
           <p class="step">Scan with your phone camera, or go to</p>
-          <div class="url">${esc(url.replace('http://', ''))}</div>
-          <p class="hint">📶 Phones must be on the same Wi-Fi as this computer.</p>
+          <div class="url">${esc(url.replace(/^https?:\/\//, ''))}</div>
+          <p class="hint">${S.online ? '📱 Works on Wi-Fi or mobile data.' : '📶 Phones must be on the same Wi-Fi as this computer.'}</p>
           ${S.joinUrls.length > 1 ? `
             <div class="hint">Phones can't connect? Try another network address:
               <select id="ipSelect">${S.joinUrls.map((u) => `<option value="${esc(u.address)}">${esc(u.address)} (${esc(u.name)})</option>`).join('')}</select>

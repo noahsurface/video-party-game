@@ -271,3 +271,15 @@ function toast(msg, ms = 4000) {
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 function hideToast() { $('#toast').hidden = true; }
+
+// Keep the phone screen awake during the game (works on https sites, e.g. when hosted online).
+let wakeLock = null;
+async function keepAwake() {
+  if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch { /* not allowed here; that's fine */ }
+}
+document.addEventListener('click', keepAwake);
+document.addEventListener('visibilitychange', keepAwake);
