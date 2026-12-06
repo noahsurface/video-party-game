@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Ho Ho Who? — TV</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎅</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="host">
+  <div id="snow"></div>
+  <main>
+    <section id="lobby" hidden></section>
+
+    <section id="game" hidden>
+      <header id="topbar">
+        <div class="count" id="count"></div>
+        <div class="guessed" id="guessedCount"></div>
+        <div class="spacer"></div>
+        <div class="ctl" id="controls"></div>
+      </header>
+      <div id="videoArea">
+        <div id="videoBox"></div>
+      </div>
+      <div id="videoMsg" hidden></div>
+      <div id="introLayer"></div>
+      <div id="guessOverlay" hidden></div>
+      <div id="revealOverlay" hidden></div>
+    </section>
+
+    <section id="final" hidden></section>
+  </main>
+  <div id="laughLayer"></div>
+  <div id="activate" hidden>🔊 Click anywhere to turn on video sound</div>
+  <div id="toast" hidden></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/common.js"></script>
+  <script src="/host.js"></script>
+</body>
+</html>
