@@ -1,5 +1,5 @@
 {
-  "name": "ho-ho-who",
+  "name": "clipo-clipo",
   "version": "1.0.0",
   "description": "A Jackbox-style party game: guess who sent the funny video.",
   "main": "server.js",

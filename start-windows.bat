@@ -1,5 +1,5 @@
 @echo off
-title Ho Ho Who? - game server
+title Clipo Clipo - game server
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (

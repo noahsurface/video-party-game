@@ -1,4 +1,4 @@
-# 🎄 Ho Ho Who?
+# Clipo Clipo
 
 A Jackbox-style party game. Everyone sends in links to funny videos from their phone. The videos play on the TV, and players use their phones to guess who sent each one and to tap 😂 when something's funny.
 
@@ -20,14 +20,14 @@ Nobody installs an app. There are two free ways to run it:
 2. In the Render dashboard, click **+ New** → **Web Service**.
 3. Pick the **video-party-game** repository and click **Connect**.
 4. Fill in the form:
-   - **Name:** anything, e.g. `ho-ho-who`. It becomes part of your web address.
+   - **Name:** anything, e.g. `clipo-clipo`. It becomes part of your web address.
    - **Language:** Node
    - **Branch:** main
    - **Build Command:** `npm install`
    - **Start Command:** `node server.js`
    - **Instance Type:** **Free**
 5. Under **Environment Variables**, click **Add Environment Variable**. Enter `HOST_PASSWORD` as the name and a password of your choice as the value. Only you need it: it unlocks the TV screen.
-6. Click **Deploy Web Service**. After a few minutes the log says **Your service is live 🎉**. Your address is shown near the top, like `https://ho-ho-who.onrender.com`.
+6. Click **Deploy Web Service**. After a few minutes the log says **Your service is live 🎉**. Your address is shown near the top, like `https://clipo-clipo.onrender.com`.
 
 ### Party night
 1. On the laptop connected to the TV, open **`https://YOUR-ADDRESS.onrender.com/host`** in Chrome or Edge. Bookmark it.

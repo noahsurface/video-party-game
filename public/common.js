@@ -9,7 +9,7 @@ function avatar(p) {
   return `<span class="avatar" style="--c:${esc(p.color)}"><span>${esc(initial)}</span></span>`;
 }
 function logo() {
-  return '<span class="l1">Ho Ho</span><span class="l2">Who?</span>';
+  return '<span class="l1">Clipo</span><span class="l2">Clipo</span>';
 }
 // Two-digit channel number for a player's position, e.g. "CH 04".
 function channel(i) { return 'CH' + String(i + 1).padStart(2, '0'); }

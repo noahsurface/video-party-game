@@ -55,6 +55,7 @@ function render() {
   $('#final').hidden = S.phase !== 'final';
   const scene = S.phase + (S.round ? S.round.key + S.round.stage : '');
   if (scene !== lastScene) { if (lastScene) trackingSweep(); lastScene = scene; }
+  document.body.classList.toggle('in-game', S.phase === 'playing');
   document.body.classList.toggle('watching', S.phase === 'playing' && S.round?.stage === 'watching');
   if (S.phase !== 'playing') Player.destroy();
   if (S.phase === 'lobby') renderLobby();
@@ -124,11 +125,11 @@ function renderLobby() {
     </div>
     <div class="right">
       <div class="osd-head osd"><span>Tonight's players</span><span class="count">${String(players.length).padStart(2, '0')} tuned in</span></div>
-      <div class="roster">
+      <div class="roster ${players.length > 5 ? 'two' : ''}">
         ${players.length ? players.map(playerRow).join('') : '<div class="empty">No signal. Scan the code to join.</div>'}
       </div>
       <div class="menu">
-        <div class="osd-head osd"><span>Menu</span><span></span></div>
+        <div class="osd-head osd"><span>Settings</span><span></span></div>
         ${SETTINGS.map((s) => `
           <div class="mrow"><span>${s.label}</span><span class="opts">${s.opts.map(([v, l]) => `<button data-setting="${s.key}" data-value="${v}" class="${S.settings[s.key] === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>`).join('')}
       </div>
@@ -142,9 +143,12 @@ function renderLobby() {
   if (sel) sel.addEventListener('change', () => socket.emit('host:preferIp', sel.value));
 }
 
+const seenRows = new Set(); // only newly joined players get the "tuning in" animation
 function playerRow(p, i) {
+  const fresh = !seenRows.has(p.id);
+  seenRows.add(p.id);
   const tapes = Array.from({ length: S.settings.maxVideos }, (_, k) => (k < p.count ? '<b>▮</b>' : '▯')).join('');
-  return `<div class="prow ${p.connected ? '' : 'off'}">
+  return `<div class="prow ${p.connected ? '' : 'off'} ${fresh ? 'new' : ''}">
     <span class="ch">${channel(i)}</span>${avatar(p)}
     <span class="name">${esc(p.name)}</span>
     <span class="tapes">${tapes}</span>

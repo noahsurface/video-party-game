@@ -1,4 +1,4 @@
-// Ho Ho Who? — a phone-controlled party game.
+// Clipo Clipo — a phone-controlled party game.
 // Run with:  node server.js   (or double-click the start script for your OS)
 
 const path = require('path');
@@ -618,7 +618,7 @@ function listen(port, triesLeft = 10) {
     const restored = restore();
     const urls = joinUrls();
     const line = '-'.repeat(60);
-    console.log(`\n${line}\n  🎄  HO HO WHO?  is running!\n${line}`);
+    console.log(`\n${line}\n  📼  CLIPO CLIPO  is running!\n${line}`);
     console.log(ONLINE
       ? `  TV screen:                          ${PUBLIC_URL}/host   (needs the host password)`
       : `  TV screen (open on THIS computer):  http://localhost:${PORT}/host`);

@@ -1,4 +1,4 @@
-/* Ho Ho Who? — late-night VHS look: VCR blue screens, on-screen-display type,
+/* Clipo Clipo — late-night VHS look: VCR blue screens, on-screen-display type,
    infomercial lettering, cartoon splats. Flat colour, hard shadows, no blur. */
 
 @font-face { font-family: "VT323"; src: url("/fonts/vt323-latin-400-normal.woff2") format("woff2"); font-display: swap; }
@@ -123,8 +123,11 @@ kbd { font-family: var(--f-osd); font-size: 0.8em; border: 2px solid currentColo
 /* ===================================================================== */
 /* TV                                                                     */
 /* ===================================================================== */
-body.host { font-size: clamp(13px, 1.05vw, 44px); overflow: hidden; }
-body.host main { position: relative; height: 100vh; }
+/* Scale with whichever is tighter, width or height, so short laptop windows still fit.
+   The lobby and results can scroll if they still don't; the game screen never scrolls. */
+body.host { font-size: clamp(11px, min(1.05vw, 1.85vh), 44px); overflow-x: hidden; }
+body.host.in-game { overflow: hidden; }
+body.host main { position: relative; min-height: 100vh; }
 
 .osd-corner { position: absolute; z-index: 10; font-size: 2.6em; pointer-events: none; }
 .osd-corner.tl { top: 0.55em; left: 0.8em; }
@@ -135,7 +138,7 @@ body.host main { position: relative; height: 100vh; }
 @keyframes blink { 50% { opacity: 0; } }
 
 /* ---- lobby ---- */
-#lobby { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 3.5em; padding: 5.2em 4.5em 4.6em; height: 100%; }
+#lobby { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 3.5em; padding: 5.2em 4.5em 4.6em; height: 100vh; }
 #lobby .left { display: flex; flex-direction: column; gap: 2.2em; min-width: 0; }
 .title-block { position: relative; align-self: flex-start; margin-bottom: 1.6em; }
 #lobby .logo { font-size: 6.2em; }
@@ -160,8 +163,12 @@ body.host main { position: relative; height: 100vh; }
 #lobby .right { display: flex; flex-direction: column; gap: 1.6em; min-height: 0; }
 .osd-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 2.2em; border-bottom: 3px solid var(--osd); padding-bottom: 0.15em; margin-bottom: 0.35em; }
 .osd-head .count { color: var(--yellow); }
-.roster { flex: 1; min-height: 0; overflow: auto; }
-.prow { position: relative; display: grid; grid-template-columns: 3.6em 2.2em minmax(0, 1fr) auto; align-items: center; gap: 0.7em; padding: 0.28em 0; font-size: 1.15em; animation: tune 0.35s steps(4); }
+.roster { flex: 1; min-height: 4em; overflow-y: auto; }
+.roster.two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.2em; align-content: start; }
+.roster.two .prow { font-size: 1em; grid-template-columns: 3.2em 2em minmax(0, 1fr) auto; }
+.roster.two .prow .kick { right: -1.2em; }
+.prow { position: relative; display: grid; grid-template-columns: 3.6em 2.2em minmax(0, 1fr) auto; align-items: center; gap: 0.7em; padding: 0.28em 0; font-size: 1.15em; }
+.prow.new { animation: tune 0.35s steps(4); }
 .prow .ch { font-family: var(--f-osd); font-size: 1.9em; color: var(--osd-dim); }
 .prow .avatar { font-size: 0.9em; }
 .prow .name { font-family: var(--f-display); font-size: 1.45em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -187,7 +194,7 @@ body.host main { position: relative; height: 100vh; }
 .start-row .why { font-family: var(--f-osd); font-size: 1.7em; text-transform: uppercase; line-height: 1.1; }
 
 /* ---- in game ---- */
-#game { position: absolute; inset: 0; background: #000; }
+#game { position: fixed; inset: 0; background: #000; }
 #topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: flex-start; justify-content: space-between; padding: 0.8em 1.1em; pointer-events: none; }
 #topbar > * { pointer-events: auto; }
 #topbar .left { display: flex; flex-direction: column; gap: 0.15em; font-size: 2.3em; }
@@ -279,7 +286,7 @@ body.host main { position: relative; height: 100vh; }
 }
 
 /* final: the big infomercial */
-#final { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 3em; padding: 5em 4.5em 3.5em; height: 100%; }
+#final { position: relative; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 3em; padding: 5em 4.5em 3.5em; min-height: 100vh; }
 #final .left { display: flex; flex-direction: column; gap: 1.6em; min-width: 0; }
 #final .kick-script { font-size: 4.2em; transform: rotate(-6deg); align-self: flex-start; margin-left: 0.3em; }
 #final .winner { font-size: 7.5em; transform: rotate(-3deg) skewX(-6deg); align-self: flex-start; margin-top: -0.25em; max-width: 100%; overflow-wrap: anywhere; }
