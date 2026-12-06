@@ -8,17 +8,18 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎅</text></svg>">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body class="host">
-  <div id="snow"></div>
+<body class="host crt">
   <main>
     <section id="lobby" hidden></section>
 
     <section id="game" hidden>
       <header id="topbar">
-        <div class="count" id="count"></div>
-        <div class="guessed" id="guessedCount"></div>
-        <div class="spacer"></div>
-        <div class="ctl" id="controls"></div>
+        <div class="left osd">
+          <div id="playState">&#9654; PLAY</div>
+          <div class="counter" id="count"></div>
+          <div class="votes" id="guessedCount"></div>
+        </div>
+        <div class="transport" id="controls"></div>
       </header>
       <div id="videoArea">
         <div id="videoBox"></div>
@@ -33,7 +34,7 @@
   </main>
   <div id="laughLayer"></div>
   <div id="gate" hidden></div>
-  <div id="activate" hidden>🔊 Click anywhere to turn on video sound</div>
+  <div id="activate" class="osd" hidden><div>&#9654; Press play<br><span style="color:var(--yellow)">Click anywhere for sound</span></div></div>
   <div id="toast" hidden></div>
 
   <script src="/socket.io/socket.io.js"></script>

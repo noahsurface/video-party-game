@@ -3,33 +3,28 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function $(sel, root = document) { return root.querySelector(sel); }
+// A player's badge: a starburst in their colour with their initial.
 function avatar(p) {
-  return `<span class="avatar" style="--c:${esc(p.color)}"><span>${esc(p.avatar)}</span></span>`;
+  const initial = (Array.from(String(p.name || '?').trim())[0] || '?').toUpperCase();
+  return `<span class="avatar" style="--c:${esc(p.color)}"><span>${esc(initial)}</span></span>`;
 }
 function logo() {
-  return '<span class="ho">Ho Ho</span> <span class="who">Who?</span>';
+  return '<span class="l1">Ho Ho</span><span class="l2">Who?</span>';
 }
-function letItSnow(count = 40) {
-  const el = document.getElementById('snow');
-  if (!el || el.childElementCount) return;
-  for (let i = 0; i < count; i++) {
-    const f = document.createElement('div');
-    f.className = 'flake';
-    f.textContent = Math.random() < 0.3 ? '❄' : '•';
-    f.style.left = Math.random() * 100 + 'vw';
-    f.style.fontSize = (6 + Math.random() * 14) + 'px';
-    f.style.opacity = (0.25 + Math.random() * 0.6).toFixed(2);
-    f.style.animationDuration = (8 + Math.random() * 14) + 's';
-    f.style.animationDelay = (-Math.random() * 20) + 's';
-    f.style.setProperty('--drift', (Math.random() * 80 - 40) + 'px');
-    el.appendChild(f);
-  }
+// Two-digit channel number for a player's position, e.g. "CH 04".
+function channel(i) { return 'CH' + String(i + 1).padStart(2, '0'); }
+// Quick VHS tracking sweep, used on scene changes.
+function trackingSweep() {
+  const el = document.createElement('div');
+  el.className = 'tracking';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 800);
 }
 function platformLabel(p) {
   return { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' }[p] || p;
 }
 function platformIcon(p) {
-  return { youtube: '▶️', tiktok: '🎵', instagram: '📸' }[p] || '🎬';
+  return { youtube: 'YT', tiktok: 'TT', instagram: 'IG' }[p] || 'VID';
 }
 // Countdown that survives re-renders: call with remaining ms whenever state arrives.
 function makeCountdown() {

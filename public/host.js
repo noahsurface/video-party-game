@@ -1,9 +1,10 @@
-/* global io, YT, esc, $, avatar, logo, letItSnow, makeCountdown */
+/* global io, YT, esc, $, avatar, logo, channel, trackingSweep, makeCountdown */
 const socket = io();
 let S = null;                 // latest state from the server
 let lobbySig = '';
 let finalSig = '';
 let revealSig = '';
+let lastScene = '';
 const countdown = makeCountdown();
 
 const PW_KEY = 'hhw-host-password';
@@ -16,18 +17,18 @@ function showPasswordGate(reason) {
   gate.hidden = false;
   if (reason === 'notset') {
     gate.innerHTML = `<div class="gate-card"><h1 class="logo">${logo()}</h1>
-      <p>The TV screen is locked because no host password has been set.</p>
-      <p class="muted">Add a <b>HOST_PASSWORD</b> environment variable in your hosting settings (Render → your service → Environment), then reload this page.</p>
-      <p class="muted">Joining as a player? <a href="/">Go to the player page</a>.</p></div>`;
+      <p class="osd">Locked: no host password has been set.</p>
+      <p>Add a <b>HOST_PASSWORD</b> environment variable in your hosting settings (Render → your service → Environment), then reload this page.</p>
+      <p>Joining as a player? <a href="/">Go to the player page</a>.</p></div>`;
     return;
   }
   if (reason === 'wrong') localStorage.removeItem(PW_KEY);
   gate.innerHTML = `<form class="gate-card" id="gateForm"><h1 class="logo">${logo()}</h1>
-      <p>Enter the host password to open the TV screen.</p>
-      <input id="gatePw" type="password" autocomplete="current-password" placeholder="Host password" autofocus>
-      <button class="btn primary" type="submit">Open TV screen</button>
-      <div class="err">${reason === 'wrong' ? 'That password is not right.' : ''}</div>
-      <p class="muted">Joining as a player? <a href="/">Go to the player page</a>.</p></form>`;
+      <p class="osd">Enter host password</p>
+      <input id="gatePw" type="password" autocomplete="current-password" autofocus>
+      <button class="btn go" type="submit">&#9654; Open TV screen</button>
+      <div class="err">${reason === 'wrong' ? 'Wrong password. Try again.' : ''}</div>
+      <p>Joining as a player? <a href="/">Go to the player page</a>.</p></form>`;
   $('#gateForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const pw = $('#gatePw').value;
@@ -43,10 +44,8 @@ setInterval(() => { fetch('/ping', { cache: 'no-store' }).catch(() => {}); }, 4 
 socket.on('state', (s) => { S = s; render(); });
 socket.on('laugh', ({ color }) => spawnLaugh(color));
 socket.on('notice', (msg) => toast(msg));
-socket.on('disconnect', () => toast(S?.online ? 'Lost connection to the game server. Reconnecting…' : 'Lost connection to the game server. Is its window still open?', 600000));
+socket.on('disconnect', () => toast(S?.online ? 'Signal lost. Reconnecting…' : 'Signal lost. Is the game window still open?', 600000));
 socket.on('connect', () => hideToast());
-
-letItSnow(60);
 
 // ---------------------------------------------------------------------------
 function render() {
@@ -54,7 +53,9 @@ function render() {
   $('#lobby').hidden = S.phase !== 'lobby';
   $('#game').hidden = S.phase !== 'playing';
   $('#final').hidden = S.phase !== 'final';
-  $('#snow').style.display = S.phase === 'playing' ? 'none' : '';
+  const scene = S.phase + (S.round ? S.round.key + S.round.stage : '');
+  if (scene !== lastScene) { if (lastScene) trackingSweep(); lastScene = scene; }
+  document.body.classList.toggle('watching', S.phase === 'playing' && S.round?.stage === 'watching');
   if (S.phase !== 'playing') Player.destroy();
   if (S.phase === 'lobby') renderLobby();
   if (S.phase === 'playing') renderGame();
@@ -63,15 +64,22 @@ function render() {
   $('#activate').hidden = !needsClick;
 }
 
+function clock() {
+  const d = new Date();
+  const h = d.getHours();
+  return `${h < 12 ? 'AM' : 'PM'} ${((h + 11) % 12) + 1}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+setInterval(() => { const c = $('#osdClock'); if (c) c.textContent = clock(); }, 5000);
+
 // ---------------------------------------------------------------------------
-// Lobby
+// Lobby: a VCR blue screen with an on-screen menu
 // ---------------------------------------------------------------------------
 const SETTINGS = [
-  { key: 'maxVideos', label: 'Videos per player', opts: [[1, '1'], [2, '2'], [3, '3']], note: 'The most each player can add. Fewer is fine.' },
-  { key: 'guessSeconds', label: 'Guess time', opts: [[10, '10s'], [15, '15s'], [20, '20s'], [30, '30s']], note: 'Time to lock in guesses after each video.' },
-  { key: 'maxWatchSeconds', label: 'Max watch time', opts: [[0, 'Whole video'], [30, '30s'], [60, '1 min'], [90, '1.5 min'], [120, '2 min']] },
-  { key: 'guessPoints', label: 'Right guess', opts: [[100, '100 pts'], [200, '200 pts']] },
-  { key: 'laughPoints', label: 'Each 😂', opts: [[25, '25 pts'], [50, '50 pts'], [100, '100 pts']] },
+  { key: 'maxVideos', label: 'Videos each', opts: [[1, '1'], [2, '2'], [3, '3']] },
+  { key: 'guessSeconds', label: 'Guess time', opts: [[10, '10s'], [15, '15s'], [20, '20s'], [30, '30s']] },
+  { key: 'maxWatchSeconds', label: 'Max watch', opts: [[0, 'Full'], [30, '30s'], [60, '1m'], [90, '1m30'], [120, '2m']] },
+  { key: 'guessPoints', label: 'Right guess', opts: [[100, '100'], [200, '200']] },
+  { key: 'laughPoints', label: 'Per laugh', opts: [[25, '25'], [50, '50'], [100, '100']] },
 ];
 
 function renderLobby() {
@@ -80,74 +88,66 @@ function renderLobby() {
   lobbySig = sig;
   const url = S.joinUrls[0]?.url;
   const players = S.players;
-  const withVideos = players.filter((p) => p.count > 0).length;
+  const picking = players.filter((p) => p.count === 0).length;
   const canStart = players.length >= 2 && S.totalVideos >= 1;
-  let why = '';
-  if (players.length < 2) why = 'Waiting for at least 2 players…';
-  else if (!S.totalVideos) why = 'Waiting for someone to add a video…';
-  else {
-    why = `${players.length} players · ${S.totalVideos} video${S.totalVideos === 1 ? '' : 's'}`;
-    if (withVideos < players.length) why += ` · ${players.length - withVideos} still picking`;
-    if (players.length < 3) why += ' · (more fun with 3+)';
-  }
+  let why;
+  if (players.length < 2) why = 'Waiting for 2+ players';
+  else if (!S.totalVideos) why = 'Waiting for videos';
+  else why = `${S.totalVideos} video${S.totalVideos === 1 ? '' : 's'} loaded${picking ? `<br>${picking} still picking` : ''}${players.length < 3 ? '<br>(better with 3+)' : ''}`;
 
   $('#lobby').innerHTML = `
+    <div class="osd-corner tl osd">&#9654; PLAY</div>
+    <div class="osd-corner tr osd"><span id="osdClock">${clock()}</span>&nbsp;&nbsp;SP</div>
     <div class="left">
-      <h1 class="logo">${logo()}</h1>
-      <p class="tagline">Everyone sends in funny videos. Can you guess who sent each one?</p>
+      <div class="title-block">
+        <h1 class="logo">${logo()}</h1>
+        <span class="script">the guess-who video show</span>
+        <div class="burst"><span>Holiday<br>Special!</span></div>
+      </div>
       ${url ? `
-      <div class="join-card">
-        <img src="/qr.svg?u=${encodeURIComponent(url)}" alt="QR code">
+      <div class="dial">
+        <div class="qr-frame"><img src="/qr.svg?u=${encodeURIComponent(url)}" alt="QR code to join"></div>
         <div>
-          <p class="step">Scan with your phone camera, or go to</p>
-          <div class="url">${esc(url.replace(/^https?:\/\//, ''))}</div>
-          <p class="hint">${S.online ? '📱 Works on Wi-Fi or mobile data.' : '📶 Phones must be on the same Wi-Fi as this computer.'}</p>
+          <div class="osd small">Scan or go to</div>
+          <div class="url ${url.length > 30 ? 'long' : ''}">${esc(url.replace(/^https?:\/\//, '')).replace(/\./g, '.<wbr>')}</div>
+          <div class="osd net">${S.online ? 'Wi-Fi or mobile data' : 'Phones on the same Wi-Fi'}</div>
           ${S.joinUrls.length > 1 ? `
-            <div class="hint">Phones can't connect? Try another network address:
+            <div class="osd net" style="font-size:1.4em">Can't connect? Try:
               <select id="ipSelect">${S.joinUrls.map((u) => `<option value="${esc(u.address)}">${esc(u.address)} (${esc(u.name)})</option>`).join('')}</select>
             </div>` : ''}
         </div>
-      </div>` : '<p class="no-network">⚠️ This computer isn\'t connected to a network. Connect to Wi-Fi, then restart the game.</p>'}
-      <div class="panel">
-        <h2>How to play</h2>
-        <div class="muted" style="line-height:1.6;font-size:1.1em">
-          1. Join on your phone and paste links to funny YouTube, TikTok, or Instagram Reel videos. Keep them secret!<br>
-          2. The videos play here on the TV, one at a time.<br>
-          3. On your phone, guess who sent each one (<b>${S.settings.guessPoints} pts</b>) and tap 😂 if it's funny. The sender gets <b>${S.settings.laughPoints} pts</b> per laugh.
-        </div>
+      </div>` : '<p class="no-network osd">No network found. Connect to Wi-Fi, then restart the game.</p>'}
+      <div class="fineprint">
+        Send in your funniest clips <span class="dot">●</span> Watch them on the big screen <span class="dot">●</span> Guess who sent each one<br>
+        <b>Right guess ${S.settings.guessPoints} pts</b> <span class="dot">●</span> <b>Each laugh ${S.settings.laughPoints} pts to the sender</b> <span class="dot">●</span> Keep your picks secret!
       </div>
     </div>
     <div class="right">
-      <div class="panel players-panel">
-        <h2>Players <small>${players.length} joined</small></h2>
-        ${players.length ? `<div class="player-grid">${players.map(playerChip).join('')}</div>` : '<div class="empty">Nobody yet. Scan the code to join! 🎄</div>'}
+      <div class="osd-head osd"><span>Tonight's players</span><span class="count">${String(players.length).padStart(2, '0')} tuned in</span></div>
+      <div class="roster">
+        ${players.length ? players.map(playerRow).join('') : '<div class="empty">No signal. Scan the code to join.</div>'}
       </div>
-      <div class="panel">
-        <h2>Settings</h2>
-        <div class="settings">
-          ${SETTINGS.map((s) => `
-            <label>${s.label}</label>
-            <div class="seg">${s.opts.map(([v, l]) => `<button data-setting="${s.key}" data-value="${v}" class="${S.settings[s.key] === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-            ${s.note ? `<div class="note">${s.note}</div>` : ''}`).join('')}
-        </div>
+      <div class="menu">
+        <div class="osd-head osd"><span>Menu</span><span></span></div>
+        ${SETTINGS.map((s) => `
+          <div class="mrow"><span>${s.label}</span><span class="opts">${s.opts.map(([v, l]) => `<button data-setting="${s.key}" data-value="${v}" class="${S.settings[s.key] === v ? 'on' : ''}">${l}</button>`).join('')}</span></div>`).join('')}
       </div>
       <div class="start-row">
-        <button class="btn primary" data-act="start" ${canStart ? '' : 'disabled'}>Start the show ▶<kbd>Enter</kbd></button>
-        <span class="why">${esc(why)}</span>
+        <button class="btn go" data-act="start" ${canStart ? '' : 'disabled'}>&#9654; Start the show<kbd>Enter</kbd></button>
+        <span class="why">${why}</span>
       </div>
-    </div>`;
+    </div>
+    <div class="osd-corner bl osd">CH03 <span class="blink">_</span></div>`;
   const sel = $('#ipSelect');
   if (sel) sel.addEventListener('change', () => socket.emit('host:preferIp', sel.value));
 }
 
-function playerChip(p) {
-  const dots = Array.from({ length: S.settings.maxVideos }, (_, i) => (i < p.count ? '<b>●</b>' : '○')).join('');
-  return `<div class="pchip ${p.connected ? '' : 'off'}">
-    ${avatar(p)}
-    <div style="min-width:0">
-      <div class="name">${esc(p.name)}</div>
-      <div class="dots">${dots} ${p.count ? '' : '<span>picking…</span>'}</div>
-    </div>
+function playerRow(p, i) {
+  const tapes = Array.from({ length: S.settings.maxVideos }, (_, k) => (k < p.count ? '<b>▮</b>' : '▯')).join('');
+  return `<div class="prow ${p.connected ? '' : 'off'}">
+    <span class="ch">${channel(i)}</span>${avatar(p)}
+    <span class="name">${esc(p.name)}</span>
+    <span class="tapes">${tapes}</span>
     <button class="kick" data-kick="${esc(p.id)}" title="Remove player">✕</button>
   </div>`;
 }
@@ -155,35 +155,39 @@ function playerChip(p) {
 // ---------------------------------------------------------------------------
 // In-game
 // ---------------------------------------------------------------------------
+function vcrBtn(act, label, sym, opts = {}) {
+  return `<button class="vcr-btn ${opts.cls || ''}" data-act="${act}" title="${opts.title || label}"><span class="lbl">${label}${opts.kbd ? ` <kbd>${opts.kbd}</kbd>` : ''}</span><span class="key">${sym}</span></button>`;
+}
+
 function renderGame() {
   const r = S.round;
   if (!r) return;
   if (r.key !== Player.key) Player.load(r);
 
-  $('#count').innerHTML = `Video ${r.index} <small>of ${r.total}</small>`;
-  $('#guessedCount').textContent = r.stage === 'reveal' ? '' : `🗳 ${r.guessedIds.length}/${r.eligibleIds.length} guessed`;
+  $('#count').textContent = `Video ${String(r.index).padStart(2, '0')}/${String(r.total).padStart(2, '0')}`;
+  $('#guessedCount').textContent = r.stage === 'reveal' ? '' : `Votes ${r.guessedIds.length}/${r.eligibleIds.length}`;
+  updatePlayState();
 
   const ctl = {
-    watching: `${r.video?.platform === 'instagram' ? '' : '<button class="btn" data-act="pause">⏯ Pause<kbd>Space</kbd></button>'}
-               <button class="btn" data-act="replay">↺ Restart</button>
-               <button class="btn main" data-act="done">✓ Done watching<kbd>Enter</kbd></button>
-               <button class="btn" data-act="skip">⏭ Skip video</button>`,
-    guessing: `<button class="btn main" data-act="revealNow">Reveal now<kbd>Enter</kbd></button>
-               <button class="btn" data-act="skip">⏭ Skip video</button>`,
-    reveal: `<button class="btn main" data-act="next">${r.isLast ? 'Final results 🏆' : 'Next video ▶'}<kbd>Enter</kbd></button>`,
+    watching: (r.video?.platform === 'instagram' ? '' : vcrBtn('pause', 'Pause', '▶❚❚', { kbd: 'Space' }))
+      + vcrBtn('replay', 'Rew', '◀◀', { title: 'Restart video' })
+      + vcrBtn('done', 'Done', '▶▶', { cls: 'main', kbd: 'Enter', title: 'Done watching: start guessing' })
+      + vcrBtn('skip', 'Eject', '⏏', { title: 'Skip this video (no points)' }),
+    guessing: vcrBtn('revealNow', 'Reveal', '▶▶', { cls: 'main', kbd: 'Enter' }) + vcrBtn('skip', 'Eject', '⏏', { title: 'Skip this video (no points)' }),
+    reveal: vcrBtn('next', r.isLast ? 'Results' : 'Next', '▶', { cls: 'main', kbd: 'Enter' }),
   }[r.stage];
-  $('#controls').innerHTML = ctl + `<button class="btn" data-act="end">⏹ End game</button><button class="btn" data-act="fullscreen" title="Fullscreen (F)">⛶</button>`;
+  $('#controls').innerHTML = ctl + vcrBtn('end', 'Stop', '■', { cls: 'rec', title: 'End the game now' }) + vcrBtn('fullscreen', 'Full', '⛶', { kbd: 'F', title: 'Fullscreen' });
 
   if (r.stage === 'guessing') {
     Player.onGuessing();
     countdown.set(r.remainingMs);
     const byId = Object.fromEntries(S.players.map((p) => [p.id, p]));
     $('#guessOverlay').innerHTML = `
-      <h2>Who sent it? 🤔</h2>
-      <div class="timer" id="timer">${countdown.left()}</div>
-      <p class="muted" style="font-size:1.5em;margin:0">Lock in your guess on your phone!</p>
+      <h2 class="extrude">Who sent it?</h2>
+      <div class="timer extrude hot" id="timer">${countdown.left()}</div>
+      <div class="sub osd">Lock in your guess on your phone</div>
       <div class="voters">${r.eligibleIds.map((id) => byId[id]).filter(Boolean).map((p) => `
-        <div class="voter ${r.guessedIds.includes(p.id) ? 'done' : ''}">${avatar(p)}<span>${esc(p.name)}</span></div>`).join('')}
+        <div class="voter ${r.guessedIds.includes(p.id) ? 'done' : ''}">${avatar(p)}<span class="nm">${esc(p.name)}</span><span class="st">${r.guessedIds.includes(p.id) ? 'LOCKED' : '...'}</span></div>`).join('')}
       </div>`;
   }
   $('#guessOverlay').hidden = r.stage !== 'guessing';
@@ -195,64 +199,83 @@ function renderGame() {
   $('#revealOverlay').hidden = r.stage !== 'reveal';
 }
 
+function updatePlayState() {
+  const el = $('#playState');
+  if (!el || !S?.round) return;
+  const st = S.round.stage;
+  let txt = '▶ PLAY';
+  if (st === 'watching' && Player.state === 'paused') txt = '❚❚ PAUSE';
+  else if (st !== 'watching') txt = '■ STOP';
+  const secs = Math.floor(Player.playedMs / 1000);
+  const tc = `${Math.floor(secs / 3600)}:${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+  el.textContent = `${txt}  ${tc}`;
+}
+setInterval(updatePlayState, 500);
+
 function renderReveal(r) {
   const sig = r.key + JSON.stringify(S.leaderboard);
   if (sig === revealSig) return;
   revealSig = sig;
   const res = r.results;
   const byId = Object.fromEntries(S.leaderboard.map((p) => [p.id, p]));
-  const sub = byId[res.submitterId] || { name: '(left the game)', avatar: '👻', color: '#555' };
+  const sub = byId[res.submitterId] || { name: '(left the game)', color: '#888' };
   const nm = (id) => esc(byId[id]?.name || '?');
-  const correct = res.correct.length
-    ? `<div class="res-row"><span class="icon">🕵️</span><div><div class="muted">Guessed right</div><div class="names">${res.correct.map((id) => `<span class="n">${nm(id)}</span>`).join('')}</div></div><span class="pts">+${res.guessPoints} each</span></div>`
-    : '<div class="res-row"><span class="icon">🥸</span><div>Nobody guessed it!</div></div>';
-  const wrong = res.wrong.length
-    ? `<div class="res-row"><span class="icon">🙈</span><div><div class="muted">Fooled</div><div class="names">${res.wrong.map((w) => `<span><span class="n">${nm(w.id)}</span> <span class="arrow">guessed ${nm(w.guessed)}</span></span>`).join('')}</div></div></div>`
-    : '';
-  const laughs = `<div class="res-row"><span class="icon">😂</span><div>${res.laughs ? `${res.laughs} laugh${res.laughs === 1 ? '' : 's'}` : 'No laughs… tough crowd'}</div>${res.laughTotal ? `<span class="pts">+${res.laughTotal} for ${esc(sub.name)}</span>` : ''}</div>`;
+  const row = (k, v, pts) => `<div class="lrow"><span class="k">${k}</span><span class="fill"></span><span class="v">${v}</span>${pts ? `<span class="fill"></span><span class="pts">${pts}</span>` : ''}</div>`;
+  const rows = [
+    res.correct.length ? row('Caught it', res.correct.map(nm).join(', '), `+${res.guessPoints} each`) : row('Caught it', 'Nobody!'),
+    res.wrong.length ? row('Fooled', res.wrong.map((w) => `${nm(w.id)} <span class="said">(said ${nm(w.guessed)})</span>`).join(', ')) : '',
+    row('Laughs', res.laughs ? `×${res.laughs}` : 'Tough crowd', res.laughTotal ? `+${res.laughTotal} ${esc(sub.name)}` : ''),
+  ].join('');
   $('#revealOverlay').innerHTML = `
     <div class="reveal-main">
-      <p class="label">That video was sent by…</p>
-      <div class="big-who">${avatar(sub)}<span>${esc(sub.name)}</span></div>
-      ${correct}${wrong}${laughs}
-      <div class="next-row"><button class="btn primary" data-act="next">${r.isLast ? 'See final results 🏆' : 'Next video ▶'}<kbd>Enter</kbd></button></div>
+      <div class="kicker osd">That tape came from…</div>
+      <div class="big-who ${sub.name.length > 13 ? 'xlong' : sub.name.length > 9 ? 'long' : ''}" style="--c:${esc(sub.color)}">${avatar(sub)}<span class="n">${esc(sub.name)}</span></div>
+      <div class="ledger">${rows}</div>
+      <button class="btn go" data-act="next">${r.isLast ? '▶ Final results' : '▶ Next video'}<kbd>Enter</kbd></button>
     </div>
-    ${scoreboard(S.leaderboard.slice(0, 10), 'Scores')}`;
+    ${ratings(S.leaderboard.slice(0, 10), 'Ratings')}`;
 }
 
-function scoreboard(list, title, detail) {
-  return `<div class="board"><h3>${title}</h3>${list.map((p, i) => `
-    <div class="brow">
-      <span class="rank">${i + 1}</span>${avatar(p)}
-      <span class="name">${esc(p.name)}${detail ? `<div class="detail">🕵️ ${p.correct} right · 😂 ${p.laughsReceived} laughs · 🥸 fooled ${p.fooled}</div>` : ''}</span>
-      <span class="score">${p.score}</span>
+function ratings(list, title, detail) {
+  return `<div class="ratings"><div class="osd-head osd"><span>${title}</span><span>Pts</span></div>${list.map((p, i) => `
+    <div class="rrow">
+      <span class="rk">${i + 1}</span>${avatar(p)}
+      <span class="nm">${esc(p.name)}${detail ? `<span class="det">${p.correct} right ● ${p.laughsReceived} laughs ● fooled ${p.fooled}</span>` : ''}</span>
+      <span class="sc">${String(p.score).padStart(4, '0')}</span>
     </div>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------------------
-// Final results
+// Final results: the big infomercial
 // ---------------------------------------------------------------------------
 function renderFinal() {
   const sig = JSON.stringify([S.leaderboard, S.awards]);
   if (sig === finalSig) return;
   finalSig = sig;
   const lb = S.leaderboard;
-  const top = [lb[1], lb[0], lb[2]];
+  const top = lb[0];
+  const tied = lb.filter((p) => top && p.score === top.score);
+  const pods = [[lb[1], 2], [lb[0], 1], [lb[2], 3]];
   $('#final').innerHTML = `
-    <div>
-      <h1 class="logo">${logo()}<span class="sub">Final scores 🏆</span></h1>
-      <div class="podium">${top.map((p, i) => p ? `
-        <div class="pod p${[2, 1, 3][i]}">${avatar(p)}<div class="nm">${esc(p.name)}</div><div class="sc">${p.score}</div><div class="block">${[2, 1, 3][i]}</div></div>` : '').join('')}
-      </div>
-      <div class="awards">${S.awards.map((a) => `
-        <div class="award"><div class="i">${a.icon}</div><div class="t">${a.title}</div><div class="w">${a.who.map(esc).join(' & ')}</div><div class="d">${a.detail}</div></div>`).join('')}
+    <div class="osd-corner tl osd">■ STOP</div>
+    <div class="left">
+      <span class="script kick-script">and the winner is…</span>
+      <div class="winner extrude">${tied.length > 1 ? 'A tie!' : esc(top?.name || '')}</div>
+      <div class="podium">${pods.map(([p, place]) => p ? `
+        <div class="pod p${place}" style="--c:${esc(p.color)}">${avatar(p)}<div class="nm">${esc(p.name)}</div>
+          <div class="block"><span class="pl">${place}</span><span class="sc">${p.score}</span></div></div>` : '').join('')}
       </div>
       <div class="final-btns">
-        <button class="btn primary" data-act="playAgain">🔁 Play again (same players)</button>
-        <button class="btn" data-act="newGame">🆕 New game</button>
+        <button class="btn go" data-act="playAgain">◀◀ Play again (same players)</button>
+        <button class="btn" data-act="newGame">⏏ New game</button>
       </div>
     </div>
-    ${scoreboard(lb, 'Everyone', true)}`;
+    <div style="display:flex;flex-direction:column;gap:2em;min-width:0">
+      <div class="stickers">${S.awards.map((a) => `
+        <div class="burst sticker"><div><div class="t">${esc(a.title)}!</div><div class="w">${a.who.map(esc).join(' & ')}</div></div></div>`).join('')}
+      </div>
+      ${ratings(lb, 'Final ratings', true)}
+    </div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -292,7 +315,10 @@ const Player = {
     this.key = round.key;
     this.video = round.video;
     if (!this.video) return;
-    $('#introLayer').innerHTML = `<div class="intro"><div><div class="sub">Video</div><div class="num">${round.index}</div><div class="sub">of ${round.total} · Who sent it? 🤔</div></div></div>`;
+    $('#introLayer').innerHTML = `<div class="intro">
+      <div class="osd-corner tl osd">&#9654; PLAY</div><div class="osd-corner tr osd">SP</div>
+      <div class="splat"><div><div class="lbl">Video</div><div class="num">${String(round.index).padStart(2, '0')}</div><div class="lbl of">of ${round.total}</div></div></div>
+    </div>`;
     this.later(() => { $('#introLayer').innerHTML = ''; }, 2600);
     this.later(() => this.mount(), 1900);
   },
@@ -339,14 +365,14 @@ const Player = {
       this.frame = this.makeFrame(`https://www.instagram.com/reel/${encodeURIComponent(v.vid)}/embed/`);
       this.frame.setAttribute('scrolling', 'no');
       box.appendChild(this.frame);
-      this.msg('👆 Click the Reel to play it. Press <b>Done watching</b> when it ends.');
+      this.msg('Click the Reel to play it. Press <b>Enter</b> when it ends.');
       // Instagram tells us nothing, so assume it's playing a few seconds after loading (for the time limit).
       this.later(() => { if (key === this.key) this.state = 'playing'; }, 6000);
     }
 
     this.later(() => {
       if (key === this.key && this.state !== 'playing' && !this.ended) {
-        this.msg('Video not starting? Click it to play, or press <b>Skip video</b>.');
+        this.msg('Not starting? Click the video, or press <b>Eject</b> to skip.');
       }
     }, 12000);
   },
@@ -442,7 +468,7 @@ const Player = {
     const key = this.key;
     const show = () => {
       if (key !== this.key) return;
-      this.msg(`😬 ${esc(text)}<br><button class="btn primary" data-act="skip">Skip this video (${n})</button>`, true);
+      this.msg(`Tracking error: ${esc(text)}<br><button class="btn go" data-act="skip">⏏ Skip this video (${n})</button>`, true);
     };
     show();
     const iv = setInterval(() => {
@@ -492,12 +518,13 @@ setInterval(() => {
 // ---------------------------------------------------------------------------
 function spawnLaugh(color) {
   const el = document.createElement('div');
-  el.className = 'laugh';
-  el.textContent = Math.random() < 0.15 ? '🤣' : '😂';
+  const ha = Math.random() < 0.3;
+  el.className = ha ? 'laugh ha' : 'laugh';
+  el.textContent = ha ? ['HA!', 'HAHA', 'LOL'][Math.floor(Math.random() * 3)] : '😂';
   el.style.left = (5 + Math.random() * 85) + 'vw';
   el.style.setProperty('--dx', (Math.random() * 20 - 10) + 'vw');
   el.style.setProperty('--rot', (Math.random() * 60 - 30) + 'deg');
-  el.style.filter = `drop-shadow(0 0 12px ${color})`;
+  if (!ha) el.style.filter = `drop-shadow(0.06em 0.06em 0 ${color})`;
   $('#laughLayer').appendChild(el);
   setTimeout(() => el.remove(), 3400);
 }

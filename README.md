@@ -87,7 +87,7 @@ Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV s
 | **Space** | Pause or play the video (YouTube & TikTok) |
 | **F** | Fullscreen |
 
-There are also on-screen buttons: **Restart**, **Skip video** (for one that won't play) and **End game**. You can remove a player from the lobby by hovering over their name and clicking ✕.
+The VCR-style buttons in the top corner also include **REW** (restart the video), **EJECT** (skip a video that won't play, no points) and **STOP** (end the game). You can remove a player from the lobby by hovering over their name and clicking ✕.
 
 ### How each round works
 1. The video plays on the TV. Phones show the 😂 button and a "Who sent it?" list. Players can guess while watching.
@@ -99,7 +99,7 @@ The person who sent the video sees "🤫 This one's yours!" on their phone inste
 ### About each kind of link
 - **YouTube** (including Shorts): starts automatically and moves on when it ends. A few uploaders block their videos from playing outside YouTube; the game catches most of these when the link is added. Ads may play unless the browser on the laptop is signed in to YouTube Premium.
 - **TikTok:** starts automatically and moves on when it ends. Must be a public video, not a photo post.
-- **Instagram Reels:** Instagram doesn't let other sites control its player, so **click the Reel to play it** and press **Enter** (Done watching) when it's over. Must be from a public account.
+- **Instagram Reels:** Instagram doesn't let other sites control its player, so **click the Reel to play it** and press **Enter** (DONE) when it's over. Must be from a public account.
 - **Max watch time** in Settings cuts off long videos. "Whole video" plays them all the way through.
 
 ---
@@ -112,7 +112,7 @@ The person who sent the video sees "🤫 This one's yours!" on their phone inste
 - **Guest networks** and some mesh/office networks block devices from talking to each other ("AP isolation"). Use your main network.
 - If the TV shows a "Try another network address" drop-down, pick a different address and scan the new QR code.
 
-**A video won't play on the TV:** press **Skip video**. If a player's video can't be played, a message appears on the TV and it skips itself after 15 seconds.
+**A video won't play on the TV:** press **EJECT**. If a player's video can't be played, a message appears on the TV and it skips itself after 15 seconds.
 
 **No sound:** click anywhere on the TV screen once. Browsers only allow sound after a click. Check the TV/laptop volume and that the laptop's sound output is set to the TV.
 

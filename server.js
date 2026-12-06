@@ -22,7 +22,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL ||
 const ONLINE = !!PUBLIC_URL;
 
 const AVATARS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🍪', '🧦', '🎁', '🔔', '⭐', '🧝', '🐧', '❄️', '🍫', '🥛', '🕯️', '🛷', '🧸', '🍬', '🎀'];
-const COLORS = ['#e63946', '#2a9d8f', '#f4a261', '#8ecae6', '#e9c46a', '#b5179e', '#90be6d', '#ff70a6', '#4cc9f0', '#f77f00', '#a0c4ff', '#80ed99', '#ffd166', '#c77dff', '#ef476f', '#06d6a0', '#ffadad', '#9bf6ff', '#fdffb6', '#bdb2ff'];
+const COLORS = ['#ff7a66', '#4d8dff', '#33e0c4', '#ffd23a', '#b99cff', '#ff8a2a', '#ff5fb4', '#9be15d', '#5ce1ff', '#ffb15c', '#e57bff', '#c6ff4d', '#ff9fbf', '#86a8ff', '#4dffb0', '#ffe680', '#ff6b6b', '#a3f0ff', '#d4b8ff', '#ffc94d'];
 
 const DEFAULT_SETTINGS = {
   maxVideos: 2,        // 1–3 links per player (players may submit fewer)
