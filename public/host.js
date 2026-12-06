@@ -44,6 +44,8 @@ function showPasswordGate(reason) {
 setInterval(() => { fetch('/ping', { cache: 'no-store' }).catch(() => {}); }, 4 * 60 * 1000);
 socket.on('state', (s) => { S = s; render(); });
 socket.on('laugh', (l) => spawnLaugh(l));
+// Commands from the host's phone.
+socket.on('remote', (action) => act(action));
 socket.on('notice', (msg) => toast(msg));
 socket.on('disconnect', () => toast(S?.online ? 'Signal lost. Reconnecting…' : 'Signal lost. Is the game window still open?', 600000));
 socket.on('connect', () => hideToast());
@@ -145,7 +147,7 @@ function renderLobby() {
         <span class="why">${why}</span>
       </div>
     </div>
-    <div class="osd-corner bl osd">CH03 <span class="blink">_</span></div>`;
+    ${activated() ? '<div class="osd-corner bl osd">CH03 <span class="blink">_</span></div>' : '<button class="osd-corner bl osd act-hint" data-act="activate">&#9654; Click here once: sound + fullscreen</button>'}`;
   const sel = $('#ipSelect');
   if (sel) sel.addEventListener('change', () => socket.emit('host:preferIp', sel.value));
 }
@@ -157,8 +159,9 @@ function playerRow(p, i) {
   const tapes = p.bot ? '<span class="bot-tag">TEST</span>' : Array.from({ length: S.settings.maxVideos }, (_, k) => (k < p.count ? '<b>▮</b>' : '▯')).join('');
   return `<div class="prow ${p.connected ? '' : 'off'} ${fresh ? 'new' : ''}">
     <span class="ch">${channel(i)}</span>${avatar(p)}
-    <span class="name">${esc(p.name)}</span>
+    <span class="name">${esc(p.name)}${p.host ? ' <i class="host-tag">HOST</i>' : ''}</span>
     <span class="tapes">${tapes}</span>
+    ${p.host || p.bot ? '' : `<button class="mkhost" data-makehost="${esc(p.id)}" title="Make this player the host">Make host</button>`}
     <button class="kick" data-kick="${esc(p.id)}" title="Remove player">✕</button>
   </div>`;
 }
@@ -459,6 +462,7 @@ const Player = {
   replay() {
     if (!this.video || S?.round?.stage !== 'reveal') return;
     replaying = true;
+    socket.emit('host:replaying', true);
     this.destroy(true);
     this.ended = false;
     this.mount();
@@ -467,6 +471,7 @@ const Player = {
   stopReplay() {
     if (!replaying) return;
     replaying = false;
+    socket.emit('host:replaying', false);
     this.destroy(true);
     this.ended = true;
     render();
@@ -642,12 +647,24 @@ function act(name) {
     case 'playAgain': socket.emit('host:playAgain'); break;
     case 'newGame': if (confirm('Start a brand new game? Everyone will need to join again.')) socket.emit('host:newGame'); break;
     case 'fullscreen': toggleFullscreen(); break;
+    case 'activate': if (!document.fullscreenElement) toggleFullscreen(); break;
     default:
   }
 }
 
+// Browsers only allow sound (and fullscreen) after a click on this screen.
+function activated() { return !navigator.userActivation || navigator.userActivation.hasBeenActive; }
+
 document.addEventListener('click', (e) => {
-  $('#activate').hidden = true;
+  const overlay = $('#activate');
+  if (!overlay.hidden) {
+    overlay.hidden = true;
+    if (!document.fullscreenElement) toggleFullscreen();
+  }
+  const hint = $('.act-hint');
+  if (hint) hint.outerHTML = '<div class="osd-corner bl osd">CH03 <span class="blink">_</span></div>';
+  const mh = e.target.closest('[data-makehost]');
+  if (mh) return socket.emit('host:makeHost', mh.dataset.makehost);
   const b = e.target.closest('[data-act]');
   if (b) return act(b.dataset.act);
   const s = e.target.closest('[data-setting]');

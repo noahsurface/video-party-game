@@ -86,6 +86,18 @@ A black window opens showing the game's addresses, and the **TV screen** opens i
 
 Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV screen for fullscreen. Players scan the QR code, type their name, pick a symbol and a color for their badge, and paste their links. Each symbol and color can only belong to one player: first come, first served. Grey ones are already taken. Players can change their name or badge in the lobby with **Edit name & badge** without losing their videos. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**. Choose the mode and settings on the TV, then click **Start the show**.
 
+### Run the show from your phone
+The **first person to join becomes the host** (a yellow **HOST** tag shows next to their name). Their phone gets extra controls:
+- **In the lobby:** mode, videos each, guess time, test players, remove players, and **Start the show**.
+- **During the game:** a bar along the bottom with Pause, Restart, Done (stop watching and start guessing), Skip, Reveal now, Replay, Next video and End.
+- **At the end:** Play again or New game.
+
+Join on your own phone first so you become the host. If someone else got there first, hover over your name on the TV and click **Make host** (or ask them to tap **Make host** next to your name). The TV's own buttons keep working as well.
+
+Two things still need the laptop, because browsers and Instagram don't allow them from another device:
+- **Click the TV screen once** when you open it (the yellow "Click here once" button in the corner). This turns on sound and fullscreen.
+- **Instagram Reels** must be clicked on the TV to start. Your phone can still press Done when the Reel ends. If you want to run everything from your phone, ask guests to send YouTube and TikTok links.
+
 ### TV controls
 | Key | What it does |
 |---|---|
@@ -98,7 +110,7 @@ The VCR-style buttons in the top corner also include **REW** (restart the video)
 
 ### How each round works
 1. The video plays on the TV. Phones show the laugh controls (the 0–3 😂 rating, or the **Made me laugh** button in YLYL) and a "Who sent it?" list. Players can guess while watching. Laughs float up the sides of the TV, never over the video.
-2. When the video ends, a countdown starts (15 seconds by default). A strip along the bottom shows who has locked in a guess. The sender appears in it too and "locks in" a few seconds into the countdown, so it doesn't give them away. The countdown ends early once everyone has guessed.
+2. When the video ends, a countdown starts (15 seconds by default) and always runs its full time; the host can press **Reveal now** to skip ahead. A strip along the bottom shows who has locked in a guess. The sender appears in it too and "locks in" a few seconds into the countdown, so it doesn't give them away.
 3. The reveal shows who sent the video, who guessed right, who got fooled, and how many laughs it got. Click **Replay video** (or press **R**) to watch it again.
 
 The person who sent the video sees "This one's yours!" on their phone instead of the buttons. Nobody can guess or laugh at their own video.

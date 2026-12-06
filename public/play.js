@@ -72,6 +72,7 @@ function render(force) {
   else if (S.phase === 'lobby') app.innerHTML = lobbyScreen();
   else if (S.phase === 'playing') app.innerHTML = gameScreen();
   else app.innerHTML = finalScreen();
+  document.body.classList.toggle('has-hostbar', !!app.querySelector('.hostbar'));
 
   if (saved) {
     const el = document.getElementById(saved.id);
@@ -85,7 +86,7 @@ function header() {
   const right = S.phase !== 'lobby'
     ? `<span class="sc">SCORE ${String(me.score).padStart(4, '0')}</span>`
     : '<button data-act="edit">Edit name &amp; badge</button>';
-  return `<div class="osdbar osd"><span>${esc(me.name)}</span>${right}</div>`;
+  return `<div class="osdbar osd"><span>${esc(me.name)}${S.host ? ' <i class="host-tag">HOST</i>' : ''}</span>${right}</div>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -178,8 +179,9 @@ function lobbyScreen() {
       <div class="vlist">${vids.map(videoItem).join('')}</div>
     </div>
     ${modeCard()}
+    ${S.host ? hostLobby() : ''}
     <p class="secret script">keep your picks secret!</p>
-    <p class="status">${vids.length ? 'Waiting for the host to start the show' : 'Add at least one video before the show starts'}<span class="blink">_</span></p>`;
+    <p class="status">${vids.length ? (S.host ? 'Start the show when everyone is ready' : 'Waiting for the host to start the show') : 'Add at least one video before the show starts'}<span class="blink">_</span></p>`;
 }
 
 function modeCard() {
@@ -210,6 +212,71 @@ function reactionControl(r) {
   </div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Host phone: run the show from here
+// ---------------------------------------------------------------------------
+const HOST_SETTINGS = [
+  { key: 'mode', label: 'Mode', opts: [['standard', 'Standard'], ['ylyl', 'YLYL']] },
+  { key: 'maxVideos', label: 'Videos each', opts: [[1, '1'], [2, '2'], [3, '3']] },
+  { key: 'guessSeconds', label: 'Guess time', opts: [[10, '10s'], [15, '15s'], [20, '20s'], [30, '30s']] },
+];
+
+function hostLobby() {
+  const h = S.host;
+  const players = h.players;
+  const bots = players.filter((p) => p.bot).length;
+  const canStart = players.length >= 2 && h.totalVideos >= 1;
+  const why = players.length < 2 ? 'Waiting for 2+ players (or add test players)' : !h.totalVideos ? 'Waiting for videos' : `${h.totalVideos} video${h.totalVideos === 1 ? '' : 's'} loaded`;
+  const opt = (attr, v, label, on) => `<button ${attr}="${esc(v)}" class="${on ? 'on' : ''}">${label}</button>`;
+  return `<div class="box hostbox">
+    <h2>Host controls</h2>
+    <p class="dim">You joined first, so you run the show. The TV's buttons work too.</p>
+    ${HOST_SETTINGS.map((st) => `<div class="hrow"><span class="k osd">${st.label}</span><span class="opts">${st.opts.map(([v, l]) => opt(`data-hset="${st.key}" data-value`, v, l, h.settings[st.key] === v)).join('')}</span></div>`).join('')}
+    <div class="hrow"><span class="k osd">Test players</span><span class="opts">${[0, 1, 2, 3].map((n) => opt('data-hbots', n, n ? n : 'Off', bots === n)).join('')}</span></div>
+    <div class="hplayers">${players.map((p) => `
+      <div class="hp ${p.connected ? '' : 'off'}">${avatar(p)}<span class="nm">${esc(p.name)}${p.host ? ' <i class="host-tag">HOST</i>' : ''}</span>
+        <span class="ct osd">${p.bot ? 'TEST' : `${p.count} vid`}</span>
+        ${p.id === S.me.id ? '' : `${p.bot ? '' : `<button class="mini" data-hmake="${esc(p.id)}">Make host</button>`}<button class="mini x" data-hkick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button>`}
+      </div>`).join('')}
+    </div>
+    <button class="btn go" data-hact="start" ${canStart ? '' : 'disabled'}>Start the show</button>
+    <div class="hwhy osd">${why}</div>
+  </div>`;
+}
+
+function hostBar() {
+  const r = S.host?.round;
+  if (!r) return '';
+  const b = (attr, v, label, cls = '') => `<button class="hb ${cls}" ${attr}="${v}">${label}</button>`;
+  let btns = '';
+  let tip = '';
+  if (r.stage === 'watching') {
+    if (r.platform === 'instagram') tip = 'Instagram: click the Reel on the TV to play it.';
+    btns = (r.platform === 'instagram' ? '' : b('data-hremote', 'pause', '▶❚❚<small>Pause</small>'))
+      + b('data-hremote', 'replay', '◀◀<small>Restart</small>')
+      + b('data-hremote', 'done', '▶▶<small>Done</small>', 'main')
+      + b('data-hact', 'skip', '⏏<small>Skip</small>');
+  } else if (r.stage === 'guessing') {
+    btns = b('data-hact', 'revealNow', '▶▶<small>Reveal now</small>', 'main') + b('data-hact', 'skip', '⏏<small>Skip</small>');
+  } else if (r.replaying) {
+    btns = (r.platform === 'instagram' ? '' : b('data-hremote', 'pause', '▶❚❚<small>Pause</small>'))
+      + b('data-hremote', 'replay', '◀◀<small>Restart</small>')
+      + b('data-hremote', 'backToResults', '■<small>Back</small>', 'main');
+  } else {
+    btns = b('data-hremote', 'rewatch', '◀◀<small>Replay</small>') + b('data-hact', 'next', `▶<small>${r.isLast ? 'Final results' : 'Next video'}</small>`, 'main');
+  }
+  return `<div class="hostbar-space"></div><div class="hostbar">
+    ${tip ? `<div class="hb-tip osd">${tip}</div>` : ''}
+    <div class="hb-row"><span class="hb-label osd">Host</span>${btns}${b('data-hact', 'end', '■<small>End</small>', 'rec')}</div>
+  </div>`;
+}
+
+function hostFinal() {
+  return `<div class="box hostbox"><h2>Host controls</h2>
+    <button class="btn go" data-hact="playAgain">◀◀ Play again (same players)</button>
+    <button class="btn" data-hact="newGame">⏏ New game</button></div>`;
+}
+
 function videoItem(v) {
   const thumb = v.thumb ? `style="background-image:url('${esc(v.thumb)}')"` : '';
   return `<div class="vitem">
@@ -222,7 +289,9 @@ function videoItem(v) {
   </div>`;
 }
 
-function gameScreen() {
+function gameScreen() { return playerGameScreen() + (S.host ? hostBar() : ''); }
+
+function playerGameScreen() {
   const r = S.round;
   if (!r) return `${header()}<p class="status">Stand by…</p>`;
   const head = `<div class="round-head osd"><span>Video ${String(r.index).padStart(2, '0')}/${String(r.total).padStart(2, '0')}</span><span class="t">${r.stage === 'guessing' ? '<span id="timer"></span> sec' : r.stage === 'watching' ? '&#9654; Watch the TV' : ''}</span></div>`;
@@ -288,6 +357,7 @@ function finalScreen() {
     <div class="ratings"><div class="osd-head osd"><span>Final ratings</span><span>Pts</span></div>${lb.map((p, i) => `
       <div class="rrow ${p.id === S.me.id ? 'me' : ''}"><span class="rk">${i + 1}</span>${avatar(p)}<span class="nm">${esc(p.name)}</span><span class="sc">${String(p.score).padStart(4, '0')}</span></div>`).join('')}
     </div>
+    ${S.host ? hostFinal() : ''}
     <p class="secret script">merry christmas!</p>`;
 }
 
@@ -361,6 +431,7 @@ app.addEventListener('click', (e) => {
   if (sym && !sym.disabled) { pick.symbol = sym.dataset.sym; chose.symbol = true; flash = ''; render(true); return; }
   const col = e.target.closest('[data-col]');
   if (col && !col.disabled) { pick.color = col.dataset.col; chose.color = true; flash = ''; render(true); return; }
+  if (hostClick(e)) return;
   const rx = e.target.closest('[data-react]');
   if (rx) {
     const n = Number(rx.dataset.react);
@@ -388,6 +459,25 @@ app.addEventListener('click', (e) => {
     render(true);
   }
 });
+
+// Host phone buttons. Returns true if the click was one of them.
+function hostClick(e) {
+  const t = e.target.closest('[data-hset], [data-hbots], [data-hkick], [data-hmake], [data-hact], [data-hremote]');
+  if (!t || !S.host) return false;
+  const d = t.dataset;
+  if (d.hset) socket.emit('host:settings', { [d.hset]: /^\d+$/.test(d.value) ? Number(d.value) : d.value });
+  else if (d.hbots != null) socket.emit('host:bots', Number(d.hbots));
+  else if (d.hkick) { if (confirm('Remove this player from the game?')) socket.emit('host:kick', d.hkick); }
+  else if (d.hmake) { if (confirm('Make this player the host? Their phone will get these controls instead of yours.')) socket.emit('host:makeHost', d.hmake); }
+  else if (d.hremote) socket.emit('host:remote', d.hremote);
+  else if (d.hact) {
+    if (d.hact === 'end' && !confirm('End the game now and show final scores?')) return true;
+    if (d.hact === 'newGame' && !confirm('Start a brand new game? Everyone will need to join again.')) return true;
+    socket.emit('host:' + d.hact);
+  }
+  navigator.vibrate?.(10);
+  return true;
+}
 
 let toastTimer = null;
 function toast(msg, ms = 4000) {

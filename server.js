@@ -87,6 +87,14 @@ function emptyScore() {
 
 // Test players (bots) have no phone but always count as connected.
 const connected = (p) => p.bot || p.sockets.size > 0;
+
+// The host phone: whoever the TV picked, otherwise the first real player to join.
+// It can run the show (settings, start, next, replay, …) as well as play.
+function hostPlayer() {
+  const chosen = game.hostId && game.players.get(game.hostId);
+  if (chosen && !chosen.bot) return chosen;
+  return playersArr().find((p) => !p.bot) || null;
+}
 const playersArr = () => [...game.players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
 const submitters = () => playersArr().filter((p) => p.videos.length > 0);
 
@@ -196,11 +204,6 @@ function applyGuess(p, targetId) {
   const target = game.players.get(targetId);
   if (!target || target.id === p.id || !target.videos.length) return;
   game.round.guesses.set(p.id, targetId);
-  if (game.round.stage === 'guessing' && allGuessed()) {
-    clearRoundTimer();
-    game.round.deadline = Date.now() + 1200;
-    roundTimer = setTimeout(reveal, 1200);
-  }
   sync();
 }
 
@@ -281,14 +284,10 @@ function startGuessing() {
   game.round.decoyAt = Date.now() + decoyMs;
   const key = game.round.key;
   setTimeout(() => { if (game.round && game.round.key === key) sync(); }, decoyMs + 20);
-  if (allGuessed()) {
-    game.round.deadline = Date.now() + 1500;
-    roundTimer = setTimeout(reveal, 1500);
-  } else {
-    const ms = game.settings.guessSeconds * 1000;
-    game.round.deadline = Date.now() + ms;
-    roundTimer = setTimeout(reveal, ms);
-  }
+  // The countdown always runs its full time (the host can still press Reveal to skip ahead).
+  const ms = game.settings.guessSeconds * 1000;
+  game.round.deadline = Date.now() + ms;
+  roundTimer = setTimeout(reveal, ms);
   sync();
 }
 
@@ -334,6 +333,7 @@ function backToLobby({ keepPlayers }) {
   const old = game;
   game = freshGame(old.settings);
   if (keepPlayers) {
+    game.hostId = old.hostId;
     for (const p of old.players.values()) {
       p.videos = [];
       Object.assign(p, emptyScore());
@@ -350,7 +350,7 @@ function backToLobby({ keepPlayers }) {
 // Views sent to screens
 // ---------------------------------------------------------------------------
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, symbol: p.symbol, color: p.color, connected: connected(p), bot: !!p.bot };
+  return { id: p.id, name: p.name, symbol: p.symbol, color: p.color, connected: connected(p), bot: !!p.bot, host: hostPlayer() === p };
 }
 
 function leaderboard() {
@@ -453,6 +453,18 @@ function playerView(p) {
     }
   }
   if (game.phase === 'final') view.leaderboard = leaderboard();
+  if (hostPlayer() === p) {
+    // Everything the host phone needs to run the show.
+    view.host = {
+      settings: game.settings,
+      players: playersArr().map((x) => ({ ...publicPlayer(x), count: x.videos.length })),
+      totalVideos: playersArr().reduce((n, x) => n + x.videos.length, 0),
+    };
+    if (game.phase === 'playing' && game.round) {
+      const e = currentEntry();
+      view.host.round = { stage: game.round.stage, platform: e && e.video.platform, isLast: game.current >= game.playlist.length - 1, replaying: !!game.round.replaying };
+    }
+  }
   return view;
 }
 
@@ -531,6 +543,7 @@ function save() {
       playlist: game.playlist,
       current: game.current,
       revealed: !!(game.round && game.round.stage === 'reveal'),
+      hostId: game.hostId || null,
       players: playersArr().map(({ sockets, ...rest }) => rest),
     };
     fs.writeFile(SAVE_FILE, JSON.stringify(data, null, 1), () => {});
@@ -551,6 +564,7 @@ function restore() {
       game.players.set(p.id, { ...p, symbol, color, sockets: new Set() });
     }
     game.playlist = data.playlist || [];
+    game.hostId = data.hostId || null;
     if (data.phase === 'playing' && game.playlist.length) {
       game.phase = 'playing';
       // Restart the video that was on screen; if its points were already handed out, move past it.
@@ -628,7 +642,21 @@ io.on('connection', (socket) => {
     socket.emit('state', hostView());
   });
 
-  const hostOnly = (fn) => (...args) => { if (socket.data.host) fn(...args); };
+  // Host commands come from the TV screen or from the host phone.
+  const hostOnly = (fn) => (...args) => { if (socket.data.host || (me && game.players.has(me.id) && hostPlayer() === me)) fn(...args); };
+
+  // Video controls only the TV can carry out (pause, restart, done, replay): pass them on.
+  const REMOTE = ['pause', 'replay', 'done', 'rewatch', 'backToResults'];
+  socket.on('host:remote', hostOnly((action) => { if (REMOTE.includes(action)) io.to('hosts').emit('remote', action); }));
+  // The TV tells us when it's re-watching a video, so the host phone shows the right buttons.
+  socket.on('host:replaying', (on) => { if (socket.data.host && game.round) { game.round.replaying = !!on; sync(); } });
+  socket.on('host:makeHost', hostOnly((id) => {
+    const p = game.players.get(id);
+    if (!p || p.bot) return;
+    game.hostId = id;
+    for (const sid of p.sockets) io.to(sid).emit('notice', "You're the host now. Your phone can run the show.");
+    sync();
+  }));
 
   socket.on('host:settings', hostOnly((patch) => {
     if (game.phase !== 'lobby' || !patch) return;
@@ -745,11 +773,6 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (me) {
       me.sockets.delete(socket.id);
-      // If everyone left is now done guessing, don't make the room wait.
-      if (game.round && game.round.stage === 'guessing' && allGuessed()) {
-        clearRoundTimer();
-        roundTimer = setTimeout(reveal, 800);
-      }
       sync();
     }
   });
