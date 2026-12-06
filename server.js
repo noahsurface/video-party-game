@@ -11,6 +11,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 const { resolveLink } = require('./links');
+const { SYMBOL_IDS, COLOR_VALUES } = require('./public/palette');
 
 const START_PORT = Number(process.env.PORT) || 3000;
 const SAVE_FILE = path.join(__dirname, 'saved-game.json');
@@ -21,8 +22,7 @@ const HOST_PASSWORD = (process.env.HOST_PASSWORD || '').trim();
 const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
 const ONLINE = !!PUBLIC_URL;
 
-const AVATARS = ['🎅', '🤶', '🦌', '⛄', '🎄', '🍪', '🧦', '🎁', '🔔', '⭐', '🧝', '🐧', '❄️', '🍫', '🥛', '🕯️', '🛷', '🧸', '🍬', '🎀'];
-const COLORS = ['#ff7a66', '#4d8dff', '#33e0c4', '#ffd23a', '#b99cff', '#ff8a2a', '#ff5fb4', '#9be15d', '#5ce1ff', '#ffb15c', '#e57bff', '#c6ff4d', '#ff9fbf', '#86a8ff', '#4dffb0', '#ffe680', '#ff6b6b', '#a3f0ff', '#d4b8ff', '#ffc94d'];
+const MAX_PLAYERS = 20; // one per colour
 
 const DEFAULT_SETTINGS = {
   maxVideos: 2,        // 1–3 links per player (players may submit fewer)
@@ -50,18 +50,21 @@ function freshGame(settings) {
 
 function newId() { return crypto.randomBytes(6).toString('hex'); }
 
-function makePlayer(name) {
-  const used = new Set([...game.players.values()].map((p) => p.avatar));
-  const usedColors = new Set([...game.players.values()].map((p) => p.color));
-  const avatar = AVATARS.find((a) => !used.has(a)) || AVATARS[game.players.size % AVATARS.length];
-  const color = COLORS.find((c) => !usedColors.has(c)) || COLORS[game.players.size % COLORS.length];
+function makePlayer(name, symbol, color) {
   return {
-    id: newId(), name, avatar, color,
+    id: newId(), name, symbol, color,
     videos: [], sockets: new Set(),
     joinedAt: Date.now(),
     ...emptyScore(),
   };
 }
+
+// Symbols and colours are first come, first served.
+function taken(exceptId) {
+  const others = [...game.players.values()].filter((p) => p.id !== exceptId);
+  return { symbols: others.map((p) => p.symbol), colors: others.map((p) => p.color) };
+}
+function firstFree(list, used) { return list.find((x) => !used.includes(x)) || list[0]; }
 
 function emptyScore() {
   return { score: 0, guessPts: 0, laughPts: 0, correct: 0, laughsReceived: 0, fooled: 0 };
@@ -222,7 +225,7 @@ function backToLobby({ keepPlayers }) {
 // Views sent to screens
 // ---------------------------------------------------------------------------
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, avatar: p.avatar, color: p.color, connected: connected(p) };
+  return { id: p.id, name: p.name, symbol: p.symbol, color: p.color, connected: connected(p) };
 }
 
 function leaderboard() {
@@ -320,11 +323,15 @@ function playerView(p) {
 }
 
 let syncQueued = false;
+let lastTaken = '';
 function sync() {
   if (syncQueued) return;
   syncQueued = true;
   setImmediate(() => {
     syncQueued = false;
+    // Every phone (joined or still on the join screen) sees which symbols/colours are gone.
+    const t = JSON.stringify(taken());
+    if (t !== lastTaken) { lastTaken = t; io.emit('taken', JSON.parse(t)); }
     io.to('hosts').emit('state', hostView());
     for (const p of game.players.values()) {
       if (p.sockets.size) {
@@ -401,7 +408,14 @@ function restore() {
     const data = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
     if (Date.now() - data.savedAt > 8 * 3600 * 1000) return false;
     game = freshGame(data.settings);
-    for (const p of data.players) game.players.set(p.id, { ...p, sockets: new Set() });
+    for (const p of data.players) {
+      // Saves from older versions may lack a symbol or use an old colour.
+      const t = taken();
+      const symbol = SYMBOL_IDS.includes(p.symbol) && !t.symbols.includes(p.symbol) ? p.symbol : firstFree(SYMBOL_IDS, t.symbols);
+      const color = COLOR_VALUES.includes(p.color) && !t.colors.includes(p.color) ? p.color : firstFree(COLOR_VALUES, t.colors);
+      delete p.avatar;
+      game.players.set(p.id, { ...p, symbol, color, sockets: new Set() });
+    }
     game.playlist = data.playlist || [];
     if (data.phase === 'playing' && game.playlist.length) {
       game.phase = 'playing';
@@ -437,11 +451,28 @@ app.get('/qr.svg', async (req, res) => {
   } catch { res.status(400).end(); }
 });
 
+// Checks a name/symbol/colour choice. Returns { error } or { name, symbol, color }.
+function checkProfile(data, selfId) {
+  const name = cleanName(data && data.name);
+  if (!name) return { error: 'Type your name first.' };
+  const others = [...game.players.values()].filter((p) => p.id !== selfId);
+  if (others.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: 'Someone already has that name. Try another (add an initial?).' };
+  const symbol = String((data && data.symbol) || '');
+  const color = String((data && data.color) || '').toLowerCase();
+  if (!SYMBOL_IDS.includes(symbol)) return { error: 'Pick a symbol.' };
+  if (!COLOR_VALUES.includes(color)) return { error: 'Pick a color.' };
+  if (others.some((p) => p.symbol === symbol)) return { error: 'Someone just grabbed that symbol. Pick another.' };
+  if (others.some((p) => p.color === color)) return { error: 'Someone just grabbed that color. Pick another.' };
+  return { name, symbol, color };
+}
+
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 io.on('connection', (socket) => {
   const local = isLocal(socket.handshake.address);
   let me = null; // player bound to this socket
+
+  socket.emit('taken', taken());
 
   const bind = (p) => {
     if (me) me.sockets.delete(socket.id);
@@ -517,15 +548,24 @@ io.on('connection', (socket) => {
   });
 
   socket.on('join', (data, ack = () => {}) => {
-    const name = cleanName(data && data.name);
-    if (!name) return ack({ error: 'Type your name first.' });
-    const clash = [...game.players.values()].find((p) => p.name.toLowerCase() === name.toLowerCase());
-    if (clash) return ack({ error: 'Someone already has that name. Try another (add an initial?).' });
-    if (game.players.size >= 20) return ack({ error: 'The game is full (20 players).' });
-    const p = makePlayer(name);
+    if (game.players.size >= MAX_PLAYERS) return ack({ error: `The game is full (${MAX_PLAYERS} players).` });
+    const c = checkProfile(data, null);
+    if (c.error) return ack({ error: c.error, taken: taken() });
+    const p = makePlayer(c.name, c.symbol, c.color);
     game.players.set(p.id, p);
     bind(p);
     ack({ playerId: p.id });
+  });
+
+  // Change name, symbol or colour without losing your videos (lobby only).
+  socket.on('updateProfile', (data, ack = () => {}) => {
+    if (!me) return ack({ error: 'Join the game first.' });
+    if (game.phase !== 'lobby') return ack({ error: 'You can only change this before the show starts.' });
+    const c = checkProfile(data, me.id);
+    if (c.error) return ack({ error: c.error, taken: taken() });
+    Object.assign(me, c);
+    sync();
+    ack({ ok: true });
   });
 
   socket.on('addLink', async (data, ack = () => {}) => {

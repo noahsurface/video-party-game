@@ -1,4 +1,4 @@
-/* global io, esc, $, avatar, logo, makeCountdown, platformLabel, platformIcon */
+/* global io, esc, $, avatar, logo, makeCountdown, platformLabel, platformIcon, PALETTE */
 const socket = io();
 const app = $('#app');
 const countdown = makeCountdown();
@@ -6,12 +6,20 @@ let S = null;
 let sig = '';
 let pendingGuess = null;
 let flash = '';             // one-off message shown on the join screen
+let taken = { symbols: [], colors: [] }; // symbols/colours other players already have
+let pick = { symbol: null, color: null }; // what this phone has selected on the join/edit screen
+let chose = { symbol: false, color: false }; // did the player tap it themselves (vs. picked for them)
+let editing = false;        // joined player is changing their name/badge
 
 const store = {
   get id() { return localStorage.getItem('hhw-id'); },
   set id(v) { v ? localStorage.setItem('hhw-id', v) : localStorage.removeItem('hhw-id'); },
   get name() { return localStorage.getItem('hhw-name') || ''; },
   set name(v) { localStorage.setItem('hhw-name', v); },
+  get symbol() { return localStorage.getItem('hhw-symbol'); },
+  set symbol(v) { localStorage.setItem('hhw-symbol', v); },
+  get color() { return localStorage.getItem('hhw-color'); },
+  set color(v) { localStorage.setItem('hhw-color', v); },
 };
 
 socket.on('connect', () => {
@@ -32,12 +40,22 @@ socket.on('kicked', () => {
   render(true);
 });
 socket.on('notice', (m) => toast(m, 6000));
+socket.on('taken', (t) => {
+  taken = t;
+  if (onProfileScreen()) {
+    const lost = ensurePick();
+    if (lost) flash = `Someone just grabbed that ${lost}. Pick another.`;
+    render(true);
+  }
+});
 
 // ---------------------------------------------------------------------------
 function render(force) {
   if (!S) return;
   if (S.round) countdown.set(S.round.remainingMs || 0);
-  const view = { ...S, round: S.round && { ...S.round, remainingMs: undefined } };
+  if (editing && (!S.me || S.phase !== 'lobby')) editing = false;
+  if (onProfileScreen()) ensurePick();
+  const view = { ...S, round: S.round && { ...S.round, remainingMs: undefined }, editing, pick, taken: onProfileScreen() && taken };
   const nextSig = JSON.stringify(view);
   if (!force && nextSig === sig) return;
   sig = nextSig;
@@ -48,7 +66,7 @@ function render(force) {
   const input = $('#linkInput') || $('#nameInput');
   const saved = input && { id: input.id, value: input.value, focused: document.activeElement === input };
 
-  if (!S.me) app.innerHTML = joinScreen();
+  if (!S.me || editing) app.innerHTML = profileScreen();
   else if (S.phase === 'lobby') app.innerHTML = lobbyScreen();
   else if (S.phase === 'playing') app.innerHTML = gameScreen();
   else app.innerHTML = finalScreen();
@@ -64,21 +82,75 @@ function header() {
   const me = S.me;
   const right = S.phase !== 'lobby'
     ? `<span class="sc">SCORE ${String(me.score).padStart(4, '0')}</span>`
-    : '<button data-act="leave">Change name</button>';
+    : '<button data-act="edit">Edit name &amp; badge</button>';
   return `<div class="osdbar osd"><span>${esc(me.name)}</span>${right}</div>`;
 }
 
-function joinScreen() {
+// ---------------------------------------------------------------------------
+// Join / edit screen: name, symbol and colour (first come, first served)
+// ---------------------------------------------------------------------------
+function onProfileScreen() {
+  // store.id is set as soon as the join is accepted, a moment before the new state arrives.
+  return !!S && ((!S.me && !store.id) || editing);
+}
+
+// Symbols/colours someone else has (your own current ones stay available to you).
+function othersTaken() {
+  const mine = editing && S.me ? S.me : {};
+  return {
+    symbols: taken.symbols.filter((x) => x !== mine.symbol),
+    colors: taken.colors.filter((x) => x !== mine.color),
+  };
+}
+
+// Make sure a free symbol and colour are selected. Returns 'symbol'/'color' if the
+// player's choice was just taken by someone else.
+function ensurePick() {
+  const t = othersTaken();
+  const choose = (list, used, ...prefs) => {
+    for (const x of prefs) if (x && list.includes(x) && !used.includes(x)) return x;
+    const free = list.filter((x) => !used.includes(x));
+    return free.length ? free[Math.floor(Math.random() * free.length)] : list[0];
+  };
+  // Only complain about choices the player made; quietly swap ones picked for them.
+  let lost = null;
+  if (chose.symbol && t.symbols.includes(pick.symbol)) { lost = 'symbol'; chose.symbol = false; }
+  if (chose.color && t.colors.includes(pick.color)) { lost = lost ? 'symbol and color' : 'color'; chose.color = false; }
+  const me = editing && S.me ? S.me : {};
+  pick.symbol = choose(PALETTE.SYMBOL_IDS, t.symbols, pick.symbol, me.symbol, store.symbol);
+  pick.color = choose(PALETTE.COLOR_VALUES, t.colors, pick.color, me.color, store.color);
+  return lost;
+}
+
+function profileScreen() {
   const late = S.phase !== 'lobby';
+  const t = othersTaken();
+  const name = editing ? S.me.name : store.name;
+  const colorName = (PALETTE.COLORS.find((c) => c[0] === pick.color) || [])[1] || '';
+  const syms = PALETTE.SYMBOL_IDS.map((id) => {
+    const gone = t.symbols.includes(id);
+    return `<button type="button" class="sym-pick ${pick.symbol === id ? 'on' : ''} ${gone ? 'gone' : ''}" data-sym="${id}" ${gone ? 'disabled' : ''} aria-label="${id}${gone ? ' (taken)' : ''}" aria-pressed="${pick.symbol === id}">${avatar({ symbol: id, color: gone ? '#4b5178' : pick.color })}</button>`;
+  }).join('');
+  const cols = PALETTE.COLORS.map(([c, n]) => {
+    const gone = t.colors.includes(c);
+    return `<button type="button" class="col-pick ${pick.color === c ? 'on' : ''} ${gone ? 'gone' : ''}" style="--c:${c}" data-col="${c}" ${gone ? 'disabled' : ''} aria-label="${n}${gone ? ' (taken)' : ''}" aria-pressed="${pick.color === c}"></button>`;
+  }).join('');
   return `
-    <div class="osdbar osd"><span>&#9654; PLAY</span><span>SP</span></div>
+    ${editing ? `<div class="osdbar osd"><span>${esc(S.me.name)}</span><button data-act="cancelEdit">Cancel</button></div>` : '<div class="osdbar osd"><span>&#9654; PLAY</span><span>SP</span></div>'}
     <h1 class="logo">${logo()}</h1>
-    <div class="box">
-      <h2>Join the show</h2>
-      <p class="dim">${late ? 'The show already started. Join anyway to guess and laugh.' : 'Pick a name everyone will recognize.'}</p>
+    <div class="box profile">
+      <h2>${editing ? 'Edit your badge' : 'Join the show'}</h2>
+      <p class="dim">${editing ? 'Your videos stay put.' : late ? 'The show already started. Join anyway to guess and laugh.' : 'Pick a name everyone will recognize, then grab a symbol and a color before someone else does.'}</p>
       <form id="joinForm">
-        <input id="nameInput" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name" value="${esc(store.name)}">
-        <button class="btn go" type="submit">&#9654; Join</button>
+        <div class="me-row">
+          <span class="me-badge">${avatar(pick)}</span>
+          <input id="nameInput" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name" value="${esc(name)}">
+        </div>
+        <div class="pick-head osd"><span>Symbol</span><span class="dim">grey = taken</span></div>
+        <div class="sym-grid">${syms}</div>
+        <div class="pick-head osd"><span>Color</span><span>${esc(colorName)}</span></div>
+        <div class="col-grid">${cols}</div>
+        <button class="btn go" type="submit" id="joinBtn">${editing ? 'Save' : '&#9654; Join'}</button>
         <div class="err" id="joinErr">${esc(flash)}</div>
       </form>
     </div>`;
@@ -203,12 +275,25 @@ app.addEventListener('submit', (e) => {
   e.preventDefault();
   if (e.target.id === 'joinForm') {
     const name = $('#nameInput').value.trim();
-    if (!name) return;
+    if (!name) { $('#joinErr').textContent = 'Type your name first.'; return; }
     store.name = name;
+    store.symbol = pick.symbol;
+    store.color = pick.color;
     flash = '';
-    socket.emit('join', { name }, (res) => {
-      if (res.error) { $('#joinErr').textContent = res.error; return; }
-      store.id = res.playerId;
+    const btn = $('#joinBtn');
+    btn.disabled = true;
+    const wasEditing = editing;
+    socket.emit(wasEditing ? 'updateProfile' : 'join', { name, symbol: pick.symbol, color: pick.color }, (res) => {
+      const b = $('#joinBtn');
+      if (b) b.disabled = false;
+      if (res.error) {
+        if (res.taken) { taken = res.taken; ensurePick(); flash = res.error; render(true); flash = ''; return; }
+        const err = $('#joinErr');
+        if (err) err.textContent = res.error;
+        return;
+      }
+      if (wasEditing) { editing = false; render(true); }
+      else store.id = res.playerId;
     });
   }
   if (e.target.id === 'linkForm') {
@@ -243,6 +328,10 @@ app.addEventListener('click', (e) => {
     navigator.vibrate?.(15);
     return;
   }
+  const sym = e.target.closest('[data-sym]');
+  if (sym && !sym.disabled) { pick.symbol = sym.dataset.sym; chose.symbol = true; flash = ''; render(true); return; }
+  const col = e.target.closest('[data-col]');
+  if (col && !col.disabled) { pick.color = col.dataset.col; chose.color = true; flash = ''; render(true); return; }
   const rm = e.target.closest('[data-remove]');
   if (rm) return socket.emit('removeLink', rm.dataset.remove);
   const a = e.target.closest('[data-act]');
@@ -254,10 +343,17 @@ app.addEventListener('click', (e) => {
     a.querySelector('.t').textContent = 'Laugh sent';
     navigator.vibrate?.([30, 40, 30]);
   }
-  if (a.dataset.act === 'leave') {
-    socket.emit('leave');
-    store.id = null;
-    S = { ...S, me: null };
+  if (a.dataset.act === 'edit') {
+    editing = true;
+    pick = { symbol: S.me.symbol, color: S.me.color };
+    chose = { symbol: true, color: true };
+    flash = '';
+    render(true);
+    window.scrollTo(0, 0);
+  }
+  if (a.dataset.act === 'cancelEdit') {
+    editing = false;
+    flash = '';
     render(true);
   }
 });

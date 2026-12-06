@@ -3,8 +3,15 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function $(sel, root = document) { return root.querySelector(sel); }
-// A player's badge: a starburst in their colour with their initial.
+// A symbol drawn as inline SVG (see palette.js).
+function symbolSvg(id) {
+  const body = window.PALETTE && PALETTE.SYMBOLS[id];
+  return body ? `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>` : '';
+}
+// A player's badge: a starburst in their colour with their symbol (or initial for old saves).
 function avatar(p) {
+  const sym = symbolSvg(p.symbol);
+  if (sym) return `<span class="avatar" style="--c:${esc(p.color)}">${sym}</span>`;
   const initial = (Array.from(String(p.name || '?').trim())[0] || '?').toUpperCase();
   return `<span class="avatar" style="--c:${esc(p.color)}"><span>${esc(initial)}</span></span>`;
 }

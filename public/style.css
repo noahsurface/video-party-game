@@ -87,6 +87,11 @@ body.watching.crt::before, body.watching.crt::after { opacity: 0; }
   color: var(--ink); font-family: var(--f-display); font-size: 1em; line-height: 1;
 }
 .avatar span { font-size: 1.05em; transform: translateY(0.04em); }
+/* Symbols: filled in the badge's ink colour, with holes cut in the badge colour. */
+.avatar { --bg: var(--c); --fg: var(--ink); }
+.sym { width: 52%; height: 52%; display: block; fill: var(--fg); overflow: visible; }
+.sym .cut { fill: var(--bg); }
+.sym .st { fill: none; stroke: var(--fg); }
 
 .btn {
   border: 3px solid var(--ink); border-radius: 3px; padding: 0.55em 1.2em;
@@ -209,6 +214,7 @@ body.host main { position: relative; min-height: 100vh; }
 #videoBox.tall { height: calc(100vh - 7em); aspect-ratio: 9 / 16; }
 #videoBox.insta { height: calc(100vh - 7em); width: min(560px, 50vh + 120px); background: #fff; }
 #videoBox iframe, #videoBox > div { width: 100%; height: 100%; border: 0; }
+#videoBox > .yt-shield { position: absolute; inset: 0; z-index: 1; background: transparent; cursor: none; }
 #videoMsg {
   position: absolute; left: 50%; bottom: 2em; transform: translateX(-50%); z-index: 25;
   background: var(--vcr); border: 3px solid var(--osd); box-shadow: 0.35em 0.35em 0 var(--ink);
@@ -320,7 +326,23 @@ body.host main { position: relative; min-height: 100vh; }
 .gate-card input { font-family: var(--f-osd); font-size: 2.4em; padding: 0.15em 0.5em; text-align: center; border: 3px solid var(--osd); background: var(--vcr-deep); color: var(--osd); outline: none; border-radius: 0; }
 .gate-card input:focus { border-color: var(--yellow); }
 .gate-card .btn { font-size: 1.4em; align-self: center; }
-.gate-card .err { font-family: var(--f-osd); font-size: 1.8em; color: var(--yellow); min-height: 1em; }
+.gate-card /* join / edit: name, symbol, colour */
+.me-row { display: flex; align-items: center; gap: 12px; }
+.me-row input { flex: 1; min-width: 0; }
+.me-badge .avatar { font-size: 1.45rem; filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.6)); }
+.pick-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.35rem; text-transform: uppercase; margin: 16px 0 6px; }
+.pick-head .dim { font-size: 1.05rem; }
+.sym-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.sym-pick { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 2px solid transparent; background: none; }
+.sym-pick .avatar { width: 100%; height: 100%; font-size: 1rem; }
+.sym-pick.on { border-color: var(--yellow); background: var(--vcr-deep); }
+.sym-pick.gone { opacity: 0.45; cursor: not-allowed; }
+.col-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.col-pick { aspect-ratio: 1; padding: 0; background: var(--c); border: 2px solid var(--ink); position: relative; }
+.col-pick.on { outline: 3px solid var(--yellow); outline-offset: 2px; z-index: 1; }
+.col-pick.gone { cursor: not-allowed; background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--ink) calc(50% - 1.5px), var(--ink) calc(50% + 1.5px), transparent calc(50% + 1.5px)), var(--c); opacity: 0.35; }
+@media (max-width: 360px) { .col-grid { grid-template-columns: repeat(5, 1fr); } }
+.err { font-family: var(--f-osd); font-size: 1.8em; color: var(--yellow); min-height: 1em; }
 #activate { cursor: pointer; font-size: 3.4em; text-align: center; line-height: 1.2; }
 
 /* ===================================================================== */
@@ -342,6 +364,22 @@ body.phone main { max-width: 520px; margin: 0 auto; padding: 14px 16px 44px; min
 }
 .phone input:focus { border-color: var(--yellow); box-shadow: 0 0 0 3px var(--yellow); }
 .phone .btn { width: 100%; padding: 14px; font-size: 1.15rem; margin-top: 12px; }
+/* join / edit: name, symbol, colour */
+.me-row { display: flex; align-items: center; gap: 12px; }
+.me-row input { flex: 1; min-width: 0; }
+.me-badge .avatar { font-size: 1.45rem; filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.6)); }
+.pick-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.35rem; text-transform: uppercase; margin: 16px 0 6px; }
+.pick-head .dim { font-size: 1.05rem; }
+.sym-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.sym-pick { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 2px solid transparent; background: none; }
+.sym-pick .avatar { width: 100%; height: 100%; font-size: 1rem; }
+.sym-pick.on { border-color: var(--yellow); background: var(--vcr-deep); }
+.sym-pick.gone { opacity: 0.45; cursor: not-allowed; }
+.col-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.col-pick { aspect-ratio: 1; padding: 0; background: var(--c); border: 2px solid var(--ink); position: relative; }
+.col-pick.on { outline: 3px solid var(--yellow); outline-offset: 2px; z-index: 1; }
+.col-pick.gone { cursor: not-allowed; background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--ink) calc(50% - 1.5px), var(--ink) calc(50% + 1.5px), transparent calc(50% + 1.5px)), var(--c); opacity: 0.35; }
+@media (max-width: 360px) { .col-grid { grid-template-columns: repeat(5, 1fr); } }
 .err { font-family: var(--f-osd); font-size: 1.35rem; color: var(--yellow); text-transform: uppercase; margin-top: 8px; min-height: 1em; line-height: 1.05; }
 
 .slots { font-family: var(--f-osd); font-size: 1.5rem; text-transform: uppercase; margin-bottom: 8px; }
@@ -374,7 +412,7 @@ body.phone main { max-width: 520px; margin: 0 auto; padding: 14px 16px 44px; min
   border: 3px solid var(--ink); border-radius: 0; background: var(--c); color: var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
 }
 .choice .nm { font-family: var(--f-display); text-transform: uppercase; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.choice .avatar { font-size: 0.72rem; background: var(--ink); color: var(--c); }
+.choice .avatar { font-size: 0.72rem; background: var(--ink); color: var(--c); --bg: var(--ink); --fg: var(--c); }
 .choice.on { outline: 4px solid var(--yellow); outline-offset: 2px; transform: translate(2px, 2px); box-shadow: none; }
 .choice.on::after { content: "✓"; position: absolute; top: -12px; right: -10px; width: 28px; height: 28px; display: grid; place-items: center; background: var(--yellow); color: var(--ink); font-weight: 900; border: 2px solid var(--ink); }
 .choice.dim { opacity: 0.7; }

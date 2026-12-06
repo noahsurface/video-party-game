@@ -341,11 +341,19 @@ const Player = {
     if (v.platform === 'youtube') {
       const div = document.createElement('div');
       box.appendChild(div);
+      // A see-through layer over the video: the mouse never reaches YouTube, so it never
+      // pops up its title bar or controls. Clicking it pauses/plays instead.
+      const shield = document.createElement('div');
+      shield.className = 'yt-shield';
+      shield.addEventListener('click', () => this.togglePause());
+      box.appendChild(shield);
       loadYouTubeApi().then(() => {
         if (key !== this.key) return;
         this.yt = new YT.Player(div, {
           videoId: v.vid,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, start: v.start || 0, iv_load_policy: 3, fs: 0, origin: location.origin },
+          // controls: 0 hides YouTube's control bar; disablekb: 1 turns off its keyboard shortcuts
+          // (Space/Enter/F on the TV page are the game's own).
+          playerVars: { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, start: v.start || 0, iv_load_policy: 3, fs: 0, cc_load_policy: 0, origin: location.origin },
           events: {
             onReady: (e) => { if (key === this.key) e.target.playVideo(); },
             onStateChange: (e) => {

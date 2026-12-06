@@ -71,14 +71,14 @@ A black window opens showing the game's addresses, and the **TV screen** opens i
 1. **Connect the laptop to the TV.** An HDMI cable is best: picture and sound come out of the TV. AirPlay mirroring (Mac to Apple TV) also works but can stutter.
 2. Start the game (step 3 above). Press **F** on the TV screen to go fullscreen.
 3. Everyone joins **your main Wi-Fi network** (not a guest network, see Troubleshooting) and scans the QR code on the TV.
-4. Players type their name and paste their links. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**.
+4. Players type their name, pick a symbol and a color, and paste their links. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**.
 5. Choose your settings on the TV, then click **Start the show**.
 
 ---
 
 ## Playing
 
-Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV screen for fullscreen. Players scan the QR code, type their name, and paste their links. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**. Choose your settings on the TV, then click **Start the show**.
+Connect the laptop to the TV (an HDMI cable is best) and press **F** on the TV screen for fullscreen. Players scan the QR code, type their name, pick a symbol and a color for their badge, and paste their links. Each symbol and color can only belong to one player: first come, first served. Grey ones are already taken. Players can change their name or badge in the lobby with **Edit name & badge** without losing their videos. In the YouTube, TikTok or Instagram app, tap **Share → Copy link**. Choose your settings on the TV, then click **Start the show**.
 
 ### TV controls
 | Key | What it does |
@@ -97,7 +97,7 @@ The VCR-style buttons in the top corner also include **REW** (restart the video)
 The person who sent the video sees "🤫 This one's yours!" on their phone instead of the buttons. Nobody can guess or laugh at their own video.
 
 ### About each kind of link
-- **YouTube** (including Shorts): starts automatically and moves on when it ends. A few uploaders block their videos from playing outside YouTube; the game catches most of these when the link is added. Ads may play unless the browser on the laptop is signed in to YouTube Premium.
+- **YouTube** (including Shorts): starts automatically and moves on when it ends. YouTube's controls are hidden; click the video (or press Space) to pause. A few uploaders block their videos from playing outside YouTube; the game catches most of these when the link is added. Ads may play unless the browser on the laptop is signed in to YouTube Premium.
 - **TikTok:** starts automatically and moves on when it ends. Must be a public video, not a photo post.
 - **Instagram Reels:** Instagram doesn't let other sites control its player, so **click the Reel to play it** and press **Enter** (DONE) when it's over. Must be from a public account.
 - **Max watch time** in Settings cuts off long videos. "Whole video" plays them all the way through.
