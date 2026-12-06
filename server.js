@@ -34,8 +34,8 @@ const DEFAULT_SETTINGS = {
 //   standard: everyone rates each video 0–3 😂; the sender gets `laugh` points per 😂.
 //   ylyl (You Laugh You Lose): press "Made me laugh" if it got you; the sender gets `laugh` points per person.
 const MODES = {
-  standard: { guess: 100, laugh: 50, maxReaction: 3 },
-  ylyl: { guess: 100, laugh: 50, maxReaction: 1 },
+  standard: { guess: 100, laugh: 25, maxReaction: 3 },
+  ylyl: { guess: 100, laugh: 75, maxReaction: 1 },
 };
 const modeOf = () => MODES[game.settings.mode] || MODES.standard;
 

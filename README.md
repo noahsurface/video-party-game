@@ -6,8 +6,8 @@ Pick one of two modes in **Settings** on the TV:
 
 | Mode | How laughs work | Points |
 |---|---|---|
-| **Standard** | Everyone rates each video **0–3 😂** on their phone. | Right guess **100** ● sender gets **50 per 😂** |
-| **YLYL** (You Laugh You Lose) | If a video makes you laugh, you **must** press **Made me laugh**. The TV shows who cracked. | Right guess **100** ● sender gets **50 per person who laughed** |
+| **Standard** | Everyone rates each video **0–3 😂** on their phone. | Right guess **100** ● sender gets **25 per 😂** |
+| **YLYL** (You Laugh You Lose) | If a video makes you laugh, you **must** press **Made me laugh**. The TV shows who cracked. | Right guess **100** ● sender gets **75 per person who laughed** |
 
 - **Videos per player:** you choose 1, 2 or 3 as the maximum. Players can add fewer.
 - Videos always play all the way through.
