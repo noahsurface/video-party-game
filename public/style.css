@@ -230,10 +230,6 @@ body.host main { position: relative; min-height: 100vh; }
 #videoMsg b { color: var(--yellow); font-weight: 400; }
 #videoMsg.error { background: var(--red); bottom: 38%; padding: 0.9em 1.4em; }
 #videoMsg .btn { margin-top: 0.6em; font-size: 0.6em; }
-/* Instagram: shrink the Reel so its instructions sit underneath it, not on top of it. */
-#game.insta #videoArea { bottom: 5.2em; }
-#game.insta #videoBox.insta { height: calc(100vh - 11.2em); }
-#game.insta #videoMsg:not(.error) { bottom: 1em; white-space: nowrap; max-width: 96vw; }
 
 /* title card between videos */
 .intro { position: absolute; inset: 0; z-index: 40; background: var(--vcr); display: grid; place-items: center; animation: cut 0.01s linear 2.2s forwards; overflow: hidden; }

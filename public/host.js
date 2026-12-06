@@ -326,6 +326,16 @@ function loadYouTubeApi() {
   return ytPromise;
 }
 
+// Captions off, even if the browser's YouTube account has them switched on.
+// (cc_load_policy: 0 only stops the embed from forcing them on.)
+function captionsOff(player) {
+  try {
+    player.setOption?.('captions', 'track', {});
+    player.unloadModule?.('captions');
+    player.unloadModule?.('cc');
+  } catch { /* older players: nothing to do */ }
+}
+
 const YT_ERRORS = {
   2: "This YouTube link is broken.",
   5: "YouTube couldn't play this video in the browser.",
@@ -381,10 +391,10 @@ const Player = {
           // (Space/Enter/F on the TV page are the game's own).
           playerVars: { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, rel: 0, start: v.start || 0, iv_load_policy: 3, fs: 0, cc_load_policy: 0, origin: location.origin },
           events: {
-            onReady: (e) => { if (key === this.key) e.target.playVideo(); },
+            onReady: (e) => { if (key === this.key) { captionsOff(e.target); e.target.playVideo(); } },
             onStateChange: (e) => {
               if (key !== this.key) return;
-              if (e.data === 1) { this.state = 'playing'; this.clearMsg(); }
+              if (e.data === 1) { this.state = 'playing'; this.clearMsg(); captionsOff(e.target); }
               else if (e.data === 2) this.state = 'paused';
               else if (e.data === 0) this.markEnded();
             },
@@ -395,7 +405,7 @@ const Player = {
     } else if (v.platform === 'tiktok') {
       const params = new URLSearchParams({
         autoplay: 1, loop: 0, controls: 1, progress_bar: 1, play_button: 1, volume_control: 1,
-        fullscreen_button: 0, timestamp: 1, music_info: 0, description: 0, rel: 0, native_context_menu: 0, closed_caption: 1,
+        fullscreen_button: 0, timestamp: 1, music_info: 0, description: 0, rel: 0, native_context_menu: 0, closed_caption: 0,
       });
       this.frame = this.makeFrame(`https://www.tiktok.com/player/v1/${encodeURIComponent(v.vid)}?${params}`);
       box.appendChild(this.frame);
@@ -403,7 +413,6 @@ const Player = {
       this.frame = this.makeFrame(`https://www.instagram.com/reel/${encodeURIComponent(v.vid)}/embed/`);
       this.frame.setAttribute('scrolling', 'no');
       box.appendChild(this.frame);
-      this.msg('Click the Reel to play it. Press <b>Enter</b> when it ends.');
       // Instagram tells us nothing, so assume it's playing a few seconds after loading (for the time limit).
       this.later(() => { if (key === this.key) this.state = 'playing'; }, 6000);
     }
