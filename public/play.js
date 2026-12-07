@@ -307,15 +307,17 @@ function playerGameScreen() {
   }
 
   const myGuess = pendingGuess || r.myGuess;
+  // Guessing opens when the video ends; until then the names are shown greyed out.
+  const open = r.stage === 'guessing';
   const choices = r.options.length
-    ? `<div class="choices">${r.options.map((p) => `
-        <button class="choice ${myGuess === p.id ? 'on' : myGuess ? 'dim' : ''}" style="--c:${esc(p.color)}" data-guess="${esc(p.id)}">${avatar(p)}<span class="nm">${esc(p.name)}</span></button>`).join('')}</div>`
+    ? `<div class="choices ${open ? '' : 'wait'}">${r.options.map((p) => `
+        <button class="choice ${myGuess === p.id ? 'on' : myGuess ? 'dim' : ''}" style="--c:${esc(p.color)}" ${open ? `data-guess="${esc(p.id)}"` : 'disabled'}>${avatar(p)}<span class="nm">${esc(p.name)}</span></button>`).join('')}</div>`
     : '<p class="dim">Nobody to guess. Just enjoy this one!</p>';
   return `${header()}${head}
     ${reactionControl(r)}
     <div class="box">
       <h2>Who sent it?</h2>
-      <p class="dim">${myGuess ? 'Locked in. Tap someone else to change.' : `Right guess = ${r.guessPoints} pts`}</p>
+      <p class="dim">${!open ? 'Guessing opens when the video ends.' : myGuess ? 'Locked in. Tap someone else to change.' : `Right guess = ${r.guessPoints} pts`}</p>
       ${choices}
     </div>
     ${r.stage === 'guessing' ? '<p class="status">Lock it in!<span class="blink">_</span></p>' : ''}`;

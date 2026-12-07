@@ -456,6 +456,7 @@ body.phone main { max-width: 520px; margin: 0 auto; padding: 14px 16px 44px; min
 .choice.on { outline: 4px solid var(--yellow); outline-offset: 2px; transform: translate(2px, 2px); box-shadow: none; }
 .choice.on::after { content: "✓"; position: absolute; top: -12px; right: -10px; width: 28px; height: 28px; display: grid; place-items: center; background: var(--yellow); color: var(--ink); font-weight: 900; border: 2px solid var(--ink); }
 .choice.dim { opacity: 0.7; }
+.choices.wait .choice { opacity: 0.35; filter: grayscale(0.7); box-shadow: none; cursor: default; }
 .phone .timer { font-size: 3.6rem; text-align: center; }
 
 .mine { text-align: center; padding: 26px 14px 30px; }

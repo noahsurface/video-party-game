@@ -109,15 +109,15 @@ Two things still need the laptop, because browsers and Instagram don't allow the
 The VCR-style buttons in the top corner also include **REW** (restart the video), **EJECT** (skip a video that won't play, no points) and **STOP** (end the game). You can remove a player from the lobby by hovering over their name and clicking ✕.
 
 ### How each round works
-1. The video plays on the TV. Phones show the laugh controls (the 0–3 😂 rating, or the **Made me laugh** button in YLYL) and a "Who sent it?" list. Players can guess while watching. Laughs float up the sides of the TV, never over the video.
-2. When the video ends, a countdown starts (15 seconds by default) and always runs its full time; the host can press **Reveal now** to skip ahead. A strip along the bottom shows who has locked in a guess. The sender appears in it too and "locks in" a few seconds into the countdown, so it doesn't give them away.
+1. The video plays on the TV. Phones show the laugh controls (the 0–3 😂 rating, or the **Made me laugh** button in YLYL) and a "Who sent it?" list, which unlocks when the video ends. Laughs float up the sides of the TV, never over the video.
+2. When the video ends, guessing opens and a countdown starts (15 seconds by default). A strip along the bottom shows who has locked in a guess. The sender appears in it too and "locks in" at a random moment, so it doesn't give them away. Once everyone has guessed, the countdown stops and the reveal starts. The host can also press **Reveal now**.
 3. The reveal shows who sent the video, who guessed right, who got fooled, and how many laughs it got. Click **Replay video** (or press **R**) to watch it again.
 
 The person who sent the video sees "This one's yours!" on their phone instead of the buttons. Nobody can guess or laugh at their own video.
 
 ### About each kind of link
 - **YouTube** (including Shorts): starts automatically and moves on when it ends. YouTube's controls are hidden; click the video (or press Space) to pause. A few uploaders block their videos from playing outside YouTube; the game catches most of these when the link is added. Ads may play unless the browser on the laptop is signed in to YouTube Premium.
-- **TikTok:** starts automatically and moves on when it ends. Must be a public video, not a photo post.
+- **TikTok:** starts automatically with sound (after the one click on the TV screen) and moves on when it ends. Must be a public video, not a photo post.
 - **Instagram Reels:** Instagram doesn't let other sites control its player, so **click the Reel to play it** and press **Enter** (DONE) when it's over. Must be from a public account.
 
 ---

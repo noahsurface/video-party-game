@@ -179,7 +179,7 @@ function renderGame() {
   if (r.key !== Player.key) Player.load(r);
 
   $('#count').textContent = `Video ${String(r.index).padStart(2, '0')}/${String(r.total).padStart(2, '0')}`;
-  $('#guessedCount').textContent = r.stage === 'reveal' ? '' : `Votes ${r.guessedIds.length}/${r.voterIds.length}`;
+  $('#guessedCount').textContent = r.stage === 'guessing' ? `Votes ${r.guessedIds.length}/${r.voterIds.length}` : '';
   $('#game').classList.toggle('insta', r.video?.platform === 'instagram');
   updatePlayState();
 
@@ -444,9 +444,10 @@ const Player = {
     let d = ev.data;
     if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
     if (!d || !d['x-tiktok-player']) return;
-    if (d.type === 'onPlayerReady') this.ttSend('play');
+    // TikTok starts muted when it autoplays; ask for sound (allowed once this screen has had a click).
+    if (d.type === 'onPlayerReady') { this.ttSend('unMute'); this.ttSend('play'); }
     else if (d.type === 'onStateChange') {
-      if (d.value === 1) { this.state = 'playing'; this.clearMsg(); }
+      if (d.value === 1) { if (this.state !== 'playing') this.ttSend('unMute'); this.state = 'playing'; this.clearMsg(); }
       else if (d.value === 2) this.state = 'paused';
       else if (d.value === 0) this.markEnded();
     } else if (d.type === 'onCurrentTime' && d.value) {
@@ -516,7 +517,7 @@ const Player = {
     this.playedMs = 0;
     this.ttLast = 0;
     if (p === 'youtube' && this.yt?.seekTo) { this.yt.seekTo(this.video.start || 0, true); this.yt.playVideo(); }
-    else if (p === 'tiktok') { this.ttSend('seekTo', 0); this.ttSend('play'); }
+    else if (p === 'tiktok') { this.ttSend('seekTo', 0); this.ttSend('unMute'); this.ttSend('play'); }
     else if (p === 'instagram' && this.frame) { const s = this.frame.src; this.frame.src = 'about:blank'; this.frame.src = s; }
   },
 

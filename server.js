@@ -181,29 +181,57 @@ function lendVideosToBots() {
   }
 }
 
-// Bots guess at random and react at random a few seconds into each video.
+// Bots react a few seconds into each video, and guess a few seconds after guessing opens.
+function botsFor(r) {
+  const e = currentEntry();
+  return e ? playersArr().filter((p) => p.bot && p.id !== e.owner.id) : [];
+}
 function scheduleBots() {
   const r = game.round;
-  const e = currentEntry();
-  if (!r || !e) return;
-  for (const b of playersArr().filter((p) => p.bot && p.id !== e.owner.id)) {
+  for (const b of botsFor(r)) {
     setTimeout(() => {
       if (game.round !== r || r.stage === 'reveal' || !game.players.has(b.id)) return;
-      const options = submitters().filter((p) => p.id !== b.id);
-      if (options.length) applyGuess(b, options[Math.floor(Math.random() * options.length)].id);
       const max = modeOf().maxReaction;
       applyReaction(b, max === 1 ? (Math.random() < 0.4 ? 1 : 0) : Math.floor(Math.random() * (max + 1)));
     }, 2000 + Math.random() * 5000);
   }
 }
+function scheduleBotGuesses() {
+  const r = game.round;
+  for (const b of botsFor(r)) {
+    setTimeout(() => {
+      if (game.round !== r || r.stage !== 'guessing' || !game.players.has(b.id)) return;
+      const options = submitters().filter((p) => p.id !== b.id);
+      if (options.length) applyGuess(b, options[Math.floor(Math.random() * options.length)].id);
+    }, 1500 + Math.random() * 4000);
+  }
+}
+
+// Once everyone has guessed, skip the rest of the countdown. The sender's badge in the
+// "who voted" strip must not light up together with the last real vote (that would
+// give them away), so if it hasn't lit yet it lights a moment later, like a slow voter.
+function finishEarlyIfAllGuessed() {
+  const r = game.round;
+  if (!r || r.stage !== 'guessing' || !allGuessed()) return;
+  const now = Date.now();
+  if (now < r.decoyAt) {
+    r.decoyAt = Math.min(r.decoyAt, now + 400 + Math.random() * 1100);
+    setTimeout(() => { if (game.round === r) sync(); }, r.decoyAt - now + 20);
+  }
+  clearRoundTimer();
+  r.deadline = Math.max(now, r.decoyAt) + 1300;
+  roundTimer = setTimeout(reveal, r.deadline - now);
+}
 
 function applyGuess(p, targetId) {
-  if (game.phase !== 'playing' || !game.round || game.round.stage === 'reveal') return;
+  // Guessing opens only once the video has finished.
+  if (game.phase !== 'playing' || !game.round || game.round.stage !== 'guessing') return;
   const e = currentEntry();
   if (!e || e.owner.id === p.id) return;
   const target = game.players.get(targetId);
   if (!target || target.id === p.id || !target.videos.length) return;
   game.round.guesses.set(p.id, targetId);
+  finishEarlyIfAllGuessed();
   sync();
 }
 
@@ -272,7 +300,7 @@ function votedIds() {
   const r = game.round;
   const e = currentEntry();
   const ids = eligibleGuessers().filter((p) => r.guesses.has(p.id)).map((p) => p.id);
-  if (e && connected(e.owner) && r.stage === 'guessing' && (Date.now() >= r.decoyAt || allGuessed())) ids.push(e.owner.id);
+  if (e && connected(e.owner) && r.stage === 'guessing' && Date.now() >= r.decoyAt) ids.push(e.owner.id);
   return ids;
 }
 
@@ -280,14 +308,15 @@ function startGuessing() {
   if (!game.round || game.round.stage !== 'watching') return;
   game.round.stage = 'guessing';
   clearRoundTimer();
-  const decoyMs = 2000 + Math.random() * 2000;
+  const decoyMs = 1500 + Math.random() * 3500;
   game.round.decoyAt = Date.now() + decoyMs;
   const key = game.round.key;
   setTimeout(() => { if (game.round && game.round.key === key) sync(); }, decoyMs + 20);
-  // The countdown always runs its full time (the host can still press Reveal to skip ahead).
+  // Full countdown, cut short once everyone has guessed (the host can also press Reveal).
   const ms = game.settings.guessSeconds * 1000;
   game.round.deadline = Date.now() + ms;
   roundTimer = setTimeout(reveal, ms);
+  scheduleBotGuesses();
   sync();
 }
 
@@ -689,6 +718,7 @@ io.on('connection', (socket) => {
       game.round.guesses.delete(id);
       game.round.reactions.delete(id);
       if (!currentEntry()) return nextVideo();
+      finishEarlyIfAllGuessed();
     }
     sync();
   }));
@@ -773,6 +803,8 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (me) {
       me.sockets.delete(socket.id);
+      // If everyone still here has guessed, don't make the room wait.
+      finishEarlyIfAllGuessed();
       sync();
     }
   });
